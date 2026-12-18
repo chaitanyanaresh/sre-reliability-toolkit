@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>SRE Reliability Dashboard</title>
+<title>Checkout Reliability Lab | SRE Reliability Dashboard</title>
 <style>
   :root {
     --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3;
@@ -60,17 +60,84 @@
   footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
   #error { display: none; background: var(--red-dim); border: 1px solid var(--red);
            color: var(--red); border-radius: 6px; padding: 10px 12px; margin-top: 14px; }
+
+  :root { --bg:#10161b; --panel:#192229; --border:#34434b; --text:#eff4f1; --muted:#aec0c4; --green:#7cdda9; --red:#ff8d88; --orange:#f8ca79; --blue:#7ed9cf; }
+  body { font: 15px/1.55 system-ui, "Segoe UI", sans-serif; background:var(--bg); }
+  .wrap {max-width:1180px;padding:26px 24px 56px}
+  header {justify-content:space-between;align-items:center;padding-bottom:18px}
+  header h1 {font-size:16px;letter-spacing:.02em}
+  header a, a {color:var(--blue);text-underline-offset:3px}
+  .hero {padding:42px 0 24px;max-width:800px}
+  .hero h2 {font-size:clamp(30px,5vw,54px);letter-spacing:-.04em;line-height:1.08;margin:14px 0}
+  .hero p {color:var(--muted);font-size:17px;max-width:680px;margin:12px 0}
+  .demo-label {font-weight:700;color:#9be6c8;font-size:12px;text-transform:uppercase;letter-spacing:.09em}
+  .nav {display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  .nav a, .preset {color:var(--text);border:1px solid var(--border);background:#223139;padding:9px 14px;border-radius:6px;text-decoration:none;font:inherit;cursor:pointer}
+  .nav a:first-child {background:#a8e5cb;color:#10251d;border-color:#a8e5cb;font-weight:700}
+  .section-heading {font-size:24px;letter-spacing:-.025em;margin:32px 0 8px}
+  .caption {color:var(--muted);margin:0 0 12px;font-size:14px}
+  .flow {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0 28px}
+  .flow div {background:var(--panel);padding:14px;border:1px solid var(--border);border-radius:7px}
+  .flow strong {display:block;margin-bottom:4px;color:#e2f6ed}
+  .flow small, .explain {color:var(--muted);font-size:13px}
+  .overview {display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-top:20px}
+  .overview h2 {font-size:21px;margin:0}
+  .overview .sub {font-size:13px;color:var(--muted)}
+  .story {border-left:3px solid var(--orange);padding:14px 16px;background:#222921;border-radius:0 8px 8px 0;margin:16px 0}
+  .story strong {color:#f8ca79}
+  .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card {padding:19px;border-radius:10px}
+  .card h2 {color:#c8d7d9;font-size:13px}
+  .card .explain {margin:8px 0 0}
+  .big {font-size:clamp(24px,3vw,34px);letter-spacing:-.03em}
+  .bar-track {background:#34434b}
+  .gate-layout {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .gate-layout label {display:block;font-weight:600;margin:16px 0 5px}
+  input[type=range] {width:100%;accent-color:#7ed9cf}
+  .preset {margin:3px 5px 3px 0;font-size:13px}
+  .preset:focus-visible,a:focus-visible,input:focus-visible {outline:3px solid #7ed9cf;outline-offset:3px}
+  .gate-result {padding:18px;background:#11191e;border:1px solid var(--border);border-radius:8px}
+  .gate-result h3 {margin:0;font-size:28px}
+  .gate-result .hold {color:var(--red)} .gate-result .promote {color:var(--green)}
+  .gate-result ul {padding-left:20px}
+  .scope {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .scope p {margin:7px 0;color:var(--muted)}
+  #health {overflow-x:auto}
+  @media(max-width:760px){.wrap{padding:18px 14px 32px}.flow{grid-template-columns:1fr 1fr}.grid,.gate-layout,.scope{grid-template-columns:1fr}.hero{padding-top:24px}.card{padding:15px}.nav{gap:6px}}
+  @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
 </head>
 <body>
 <div class="wrap">
   <header>
-    <h1 id="title">SRE Reliability Dashboard</h1>
-    <span class="pill" id="status-pill">loading…</span>
-    <span class="sub" id="window"></span>
+    <h1>Checkout Reliability Lab</h1>
+    <a href="https://github.com/chaitanyanaresh/sre-reliability-toolkit">View source on GitHub</a>
   </header>
-
-  <div id="error"></div>
+  <main>
+  <div class="hero">
+    <div class="demo-label" id="mode-label">Independent portfolio · simulated data</div>
+    <h2>How do you know a checkout service is reliable?</h2>
+    <p>A checkout outage can interrupt customer purchases. This lab demonstrates how a site reliability engineer detects a simulated failure, measures its impact, and evaluates whether a software release should proceed.</p>
+    <div class="nav"><a href="#monitor">Explore the incident</a><a href="#release">Try the release gate</a><a href="#architecture">How it works</a></div>
+  </div>
+  <section id="architecture">
+    <h2 class="section-heading">How the lab works</h2>
+    <div class="flow" aria-label="Data processing flow">
+      <div><strong>1. Generate telemetry</strong><small>Python creates seven days of synthetic checkout requests and a controlled incident.</small></div>
+      <div><strong>2. Measure reliability</strong><small>Calculate availability, latency, error budgets and burn rates.</small></div>
+      <div><strong>3. Detect and review</strong><small>Evaluate multi-window alerts and generate a post-incident review draft.</small></div>
+      <div><strong>4. Visualize and decide</strong><small>Display measured results; separately test release decisions with a Python gate.</small></div>
+    </div>
+  </section>
+  <section id="monitor">
+    <div class="overview">
+      <h2 id="title">SRE Reliability Dashboard</h2>
+      <span class="pill" id="status-pill">Loading…</span>
+      <span class="sub" id="window"></span>
+    </div>
+    <div class="story" id="story" aria-live="polite"><strong>Scenario:</strong> a controlled checkout failure is intentionally injected into the dataset. A breached SLO means the monitoring system found a simulated reliability issue.</div>
+  </section>
+  <div id="error" role="alert"></div>
 
   <div class="grid">
     <div class="card" id="card-availability"></div>
@@ -79,31 +146,56 @@
   </div>
 
   <section class="card">
-    <h2>Error budget — availability SLO</h2>
+    <h2>Error budget — availability SLO</h2><p class="explain">The number of failed requests permitted by the availability target over this seven-day observation window. A negative balance means the target was missed.</p>
     <div id="budget"></div>
   </section>
 
   <section class="card">
-    <h2>Burn rate — trailing 1h (log scale)</h2>
+    <h2>Burn rate — trailing 1 hour (log scale)</h2><p class="explain">A burn rate of 1× uses the budget at its sustainable rate. The spike shows the injected incident. The 6× line is a reference from the six-hour alert rule, not a six-hour time series.</p>
     <div id="chart"></div>
     <div class="kv" id="chart-note"></div>
   </section>
 
   <section class="card">
-    <h2>Alerts at incident end</h2>
+    <h2>Alert decisions at incident end</h2><p class="explain">Page means urgent investigation; ticket means follow-up. These rules were evaluated at the historical incident end. No notifications were sent.</p>
     <div id="alerts"></div>
   </section>
 
   <section class="card">
-    <h2>Incident impact (post-incident review)</h2>
+    <h2>Incident impact (post-incident review)</h2><p class="explain">The review draft measures errors and budget impact. Root cause, mitigation and action owners remain human investigation tasks.</p>
     <div id="incident"></div>
   </section>
 
   <section class="card">
-    <h2>Health checks</h2>
+    <h2>Health checks</h2><p class="explain">Three local requests probe a healthy endpoint and a deliberately missing endpoint. Mean is average response time; p95 is the 95th percentile. This is a small test fixture, not production uptime.</p>
     <div id="health"></div>
   </section>
 
+  <section id="release" class="card">
+    <h2 class="section-heading">Try a software release decision</h2>
+    <p class="caption">Interactive teaching example of the separate Python release gate. Assume a healthy baseline (100 successful requests, p95 40 ms) and a candidate with 100 requests. Change the candidate's failures and latency to see the policy recommendation.</p>
+    <div class="gate-layout">
+      <div>
+        <button class="preset" id="healthy" type="button">Healthy candidate</button>
+        <button class="preset" id="faulty" type="button">Faulty candidate</button>
+        <label for="failures">Candidate failed requests: <output id="fail-value" for="failures">20</output> / 100</label>
+        <input id="failures" type="range" min="0" max="30" value="20" step="1">
+        <label for="latency">Candidate p95 latency: <output id="latency-value" for="latency">260</output> ms</label>
+        <input id="latency" type="range" min="20" max="400" value="260" step="10">
+      </div>
+      <div class="gate-result" id="gate-result" aria-live="polite"></div>
+    </div>
+    <p class="explain">The browser example uses hypothetical inputs, not live probes. The repository's <a href="https://github.com/chaitanyanaresh/sre-reliability-toolkit/tree/main/release_lab">Python release lab</a> measures real loopback HTTP outcomes and returns a PROMOTE or HOLD recommendation. It does not deploy or roll back workloads.</p>
+  </section>
+  <section class="card">
+    <h2>Engineering scope</h2>
+    <div class="scope">
+      <div><strong>Implemented and tested</strong><p>Python SLO analysis, historical alert evaluation, incident report generation, dashboard API, local HTTP checks, release gate, GitHub Actions CI.</p></div>
+      <div><strong>Deployment templates</strong><p>Docker, Kubernetes, Prometheus configuration and GCP Terraform scaffold. AWS EKS, Azure AKS and GCP GKE are portability targets, not verified live deployments.</p></div>
+    </div>
+    <p class="explain">Independent portfolio lab by Chaitanya Naresh Arroju. No real employer data, customer traffic or cloud production deployment is represented.</p>
+  </section>
+  </main>
   <footer id="footer"></footer>
 </div>
 
@@ -114,12 +206,12 @@ const esc = s => String(s).replace(/[&<>"']/g, c =>
 const pct = (x, d=4) => (x * 100).toFixed(d) + "%";
 const num = x => Math.round(x).toLocaleString("en-US");
 
-function sloCard(el, title, slo, detail) {
+function sloCard(el, title, slo, detail, explanation) {
   const badge = slo.met ? '<span class="badge met">MET</span>'
                         : '<span class="badge breached">BREACHED</span>';
   el.innerHTML = `<h2>${esc(title)}</h2>
     <div class="big">${pct(slo.attainment)} ${badge}</div>
-    <div class="kv">${detail}</div>`;
+    <div class="kv">${detail}</div><p class="explain">${esc(explanation)}</p>`;
 }
 
 function renderSummary(s) {
@@ -134,16 +226,16 @@ function renderSummary(s) {
   const av = s.slos.availability, la = s.slos.latency;
   sloCard(document.getElementById("card-availability"), "Availability SLO", av,
     `target <b>${pct(av.target, 1)}</b> · ${num(av.error_budget.requests)} requests · ` +
-    `${num(av.error_budget.errors)} errors`);
+    `${num(av.error_budget.errors)} errors`, "Percentage of requests that succeeded, compared with the reliability target.");
   sloCard(document.getElementById("card-latency"), "Latency SLO", la,
-    `target <b>${pct(la.target, 1)}</b> of requests within <b>${la.threshold_ms} ms</b>`);
+    `target <b>${pct(la.target, 1)}</b> of requests within <b>${la.threshold_ms} ms</b>`, "Percentage of requests completed within the response-time objective.");
 
   const cap = s.capacity;
   document.getElementById("card-capacity").innerHTML =
     `<h2>Capacity</h2><div class="big">${cap.avg_rps.toFixed(1)} rps</div>
      <div class="kv">average load vs <b>${cap.ceiling_rps.toFixed(0)} rps</b> ceiling · ` +
      `growth ${cap.growth_pct_per_day.toFixed(2)}%/day · days to ceiling: ` +
-     `<b>${cap.days_to_ceiling === null ? "n/a (flat traffic)" : cap.days_to_ceiling.toFixed(0)}</b></div>`;
+     `<b>${cap.days_to_ceiling === null ? "n/a (flat traffic)" : cap.days_to_ceiling.toFixed(0)}</b></div><p class="explain">Average requests per second against a configured ceiling, not a measured load-test limit.</p>`;
 
   const eb = av.error_budget;
   const consumedPct = eb.budget_events ? (eb.consumed_events / eb.budget_events * 100) : 0;
@@ -166,6 +258,11 @@ function renderSummary(s) {
     </div>`).join("");
 
   const inc = s.incident;
+  document.getElementById("story").innerHTML =
+    '<strong>What happened:</strong> ' + num(inc.errors) + ' of ' + num(inc.requests) +
+    ' simulated requests failed during the injected incident (' + pct(inc.error_ratio,2) + '). ' +
+    'It consumed ' + inc.budget_share_pct.toFixed(1) + '% of the seven-day error budget. ' +
+    'The availability target was breached; alert decisions and measured impact are illustrated below.';
   document.getElementById("incident").innerHTML =
     `<div><b>${esc(inc.description)}</b></div>
      <div class="kv">window <b>${esc(inc.start)}</b> → <b>${esc(inc.end)}</b> · ` +
@@ -188,13 +285,13 @@ function renderSummary(s) {
 
   document.getElementById("footer").textContent =
     `Sources: ${s.sources.join(", ")} · summary generated ${s.generated_at} · ` +
-    `API: /api/summary, /api/series`;
+    (document.getElementById("demo-data") ? "Static snapshot of generated lab outputs (not live monitoring)." : "Local API: /api/summary, /api/series");
 }
 
 function renderChart(series, incident) {
   const pts = series.points;
   if (!pts.length) { document.getElementById("chart").textContent = "no series data"; return; }
-  const W = 920, H = 300, L = 58, R = 14, T = 16, B = 32;
+  const W = 920, H = 300, L = 58, R = 32, T = 16, B = 32;
   const iw = W - L - R, ih = H - T - B;
   const t0 = pts[0].ts, t1 = pts[pts.length - 1].ts;
   const minV = 0.1, maxV = Math.max(80, Math.max(...pts.map(p => p.burn_rate)) * 1.15);
@@ -232,7 +329,7 @@ function renderChart(series, incident) {
   out += `<line class="axis" x1="${L}" y1="${T + ih}" x2="${L + iw}" y2="${T + ih}"/>`;
   // the line itself
   const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p.ts).toFixed(1)},${Y(p.burn_rate).toFixed(1)}`).join(" ");
-  out += `<path d="${d}" fill="none" stroke="#58a6ff" stroke-width="1.6"/>`;
+  out += `<path d="${d}" fill="none" stroke="#7ed9cf" stroke-width="1.6"/>`;
   out += "</svg>";
   document.getElementById("chart").innerHTML = out;
 
@@ -243,10 +340,40 @@ function renderChart(series, incident) {
     `dashed lines = alert thresholds`;
 }
 
-Promise.all([
-  fetch("/api/summary").then(r => { if (!r.ok) throw new Error("/api/summary " + r.status); return r.json(); }),
-  fetch("/api/series").then(r => { if (!r.ok) throw new Error("/api/series " + r.status); return r.json(); }),
-]).then(([summary, series]) => {
+function updateGate() {
+  const failed = Number(document.getElementById("failures").value);
+  const latency = Number(document.getElementById("latency").value);
+  document.getElementById("fail-value").textContent = failed;
+  document.getElementById("latency-value").textContent = latency;
+  const reasons = [];
+  if (failed > 1) reasons.push("Availability is below 99%; more than one failure exceeds the sample budget.");
+  if (latency > 250) reasons.push("Candidate p95 latency exceeds 250 ms.");
+  if (latency - 40 > 100) reasons.push("Candidate p95 regressed by more than 100 ms compared with the baseline.");
+  const hold = reasons.length > 0;
+  document.getElementById("gate-result").innerHTML =
+    `<h3 class="${hold ? "hold" : "promote"}">${hold ? "HOLD" : "PROMOTE"}</h3>
+     <p><b>${100-failed}% availability</b> · ${latency} ms p95 · ${1-failed} remaining allowed failures</p>
+     <ul>${(hold ? reasons : ["All sample availability and latency checks passed."]).map(x=>"<li>"+esc(x)+"</li>").join("")}</ul>`;
+}
+for (const id of ["failures","latency"]) document.getElementById(id).addEventListener("input",updateGate);
+function preset(failed,latency) {
+  document.getElementById("failures").value = failed;
+  document.getElementById("latency").value = latency;
+  updateGate();
+}
+document.getElementById("healthy").addEventListener("click",()=>preset(0,40));
+document.getElementById("faulty").addEventListener("click",()=>preset(20,260));
+updateGate();
+
+const snapshot = document.getElementById("demo-data");
+if (snapshot) document.getElementById("mode-label").textContent = "Independent portfolio · static simulated-data demo";
+const data = snapshot
+  ? Promise.resolve(JSON.parse(snapshot.textContent))
+  : Promise.all([
+      fetch("/api/summary").then(r => { if (!r.ok) throw new Error("/api/summary " + r.status); return r.json(); }),
+      fetch("/api/series").then(r => { if (!r.ok) throw new Error("/api/series " + r.status); return r.json(); })
+    ]);
+data.then(([summary, series]) => {
   renderSummary(summary);
   renderChart(series, summary.incident);
 }).catch(err => {

@@ -1,0 +1,388 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Checkout Reliability Lab | SRE Reliability Dashboard</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3;
+    --muted: #8b949e; --red: #f85149; --red-dim: rgba(248,81,73,.12);
+    --green: #3fb950; --orange: #d29922; --blue: #58a6ff;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 14px/1.5 -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 20px 16px 40px; }
+  header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px;
+           border-bottom: 1px solid var(--border); padding-bottom: 14px; }
+  header h1 { font-size: 20px; margin: 0; }
+  header .sub { color: var(--muted); font-size: 13px; }
+  .pill { font-weight: 700; font-size: 12px; letter-spacing: .04em;
+          padding: 4px 10px; border-radius: 999px; border: 1px solid; }
+  .pill.critical { color: var(--red); border-color: var(--red); background: var(--red-dim); }
+  .pill.warning  { color: var(--orange); border-color: var(--orange); }
+  .pill.ok       { color: var(--green); border-color: var(--green); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+          gap: 14px; margin-top: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--border);
+          border-radius: 8px; padding: 14px 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em;
+             color: var(--muted); margin: 0 0 8px; font-weight: 600; }
+  .big { font-size: 30px; font-weight: 700; line-height: 1.1; }
+  .badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; }
+  .badge.met { background: rgba(63,185,80,.15); color: var(--green); }
+  .badge.breached { background: var(--red-dim); color: var(--red); }
+  .kv { color: var(--muted); font-size: 13px; margin-top: 6px; }
+  .kv b { color: var(--text); font-weight: 600; }
+  section.card { margin-top: 14px; }
+  .bar-track { height: 16px; background: #21262d; border-radius: 4px; overflow: hidden;
+               display: flex; margin: 8px 0 4px; }
+  .bar-fill { background: var(--red); height: 100%; }
+  .bar-rest { background: var(--green); height: 100%; }
+  .alert { border: 1px solid var(--border); border-left: 4px solid var(--muted);
+           border-radius: 6px; padding: 10px 12px; margin-top: 10px; }
+  .alert.firing { border-left-color: var(--red); }
+  .alert .head { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .sev { font-size: 11px; font-weight: 700; text-transform: uppercase;
+         padding: 2px 7px; border-radius: 4px; background: #21262d; }
+  .sev.page { color: var(--red); } .sev.ticket { color: var(--orange); }
+  .alert ul { margin: 6px 0 0; padding-left: 18px; color: var(--muted); }
+  .alert ul b { color: var(--text); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; }
+  .up { color: var(--green); font-weight: 700; } .down { color: var(--red); font-weight: 700; }
+  svg { width: 100%; height: auto; display: block; }
+  .axis { stroke: var(--border); } .grid-line { stroke: #21262d; }
+  .tick-label { fill: var(--muted); font-size: 11px; }
+  .thresh-label { font-size: 11px; font-weight: 700; }
+  footer { color: var(--muted); font-size: 12px; margin-top: 18px; }
+  #error { display: none; background: var(--red-dim); border: 1px solid var(--red);
+           color: var(--red); border-radius: 6px; padding: 10px 12px; margin-top: 14px; }
+
+  :root { --bg:#10161b; --panel:#192229; --border:#34434b; --text:#eff4f1; --muted:#aec0c4; --green:#7cdda9; --red:#ff8d88; --orange:#f8ca79; --blue:#7ed9cf; }
+  body { font: 15px/1.55 system-ui, "Segoe UI", sans-serif; background:var(--bg); }
+  .wrap {max-width:1180px;padding:26px 24px 56px}
+  header {justify-content:space-between;align-items:center;padding-bottom:18px}
+  header h1 {font-size:16px;letter-spacing:.02em}
+  header a, a {color:var(--blue);text-underline-offset:3px}
+  .hero {padding:42px 0 24px;max-width:800px}
+  .hero h2 {font-size:clamp(30px,5vw,54px);letter-spacing:-.04em;line-height:1.08;margin:14px 0}
+  .hero p {color:var(--muted);font-size:17px;max-width:680px;margin:12px 0}
+  .demo-label {font-weight:700;color:#9be6c8;font-size:12px;text-transform:uppercase;letter-spacing:.09em}
+  .nav {display:flex;flex-wrap:wrap;gap:10px;margin-top:20px}
+  .nav a, .preset {color:var(--text);border:1px solid var(--border);background:#223139;padding:9px 14px;border-radius:6px;text-decoration:none;font:inherit;cursor:pointer}
+  .nav a:first-child {background:#a8e5cb;color:#10251d;border-color:#a8e5cb;font-weight:700}
+  .section-heading {font-size:24px;letter-spacing:-.025em;margin:32px 0 8px}
+  .caption {color:var(--muted);margin:0 0 12px;font-size:14px}
+  .flow {display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin:15px 0 28px}
+  .flow div {background:var(--panel);padding:14px;border:1px solid var(--border);border-radius:7px}
+  .flow strong {display:block;margin-bottom:4px;color:#e2f6ed}
+  .flow small, .explain {color:var(--muted);font-size:13px}
+  .overview {display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-top:20px}
+  .overview h2 {font-size:21px;margin:0}
+  .overview .sub {font-size:13px;color:var(--muted)}
+  .story {border-left:3px solid var(--orange);padding:14px 16px;background:#222921;border-radius:0 8px 8px 0;margin:16px 0}
+  .story strong {color:#f8ca79}
+  .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+  .card {padding:19px;border-radius:10px}
+  .card h2 {color:#c8d7d9;font-size:13px}
+  .card .explain {margin:8px 0 0}
+  .big {font-size:clamp(24px,3vw,34px);letter-spacing:-.03em}
+  .bar-track {background:#34434b}
+  .gate-layout {display:grid;grid-template-columns:1fr 1fr;gap:20px}
+  .gate-layout label {display:block;font-weight:600;margin:16px 0 5px}
+  input[type=range] {width:100%;accent-color:#7ed9cf}
+  .preset {margin:3px 5px 3px 0;font-size:13px}
+  .preset:focus-visible,a:focus-visible,input:focus-visible {outline:3px solid #7ed9cf;outline-offset:3px}
+  .gate-result {padding:18px;background:#11191e;border:1px solid var(--border);border-radius:8px}
+  .gate-result h3 {margin:0;font-size:28px}
+  .gate-result .hold {color:var(--red)} .gate-result .promote {color:var(--green)}
+  .gate-result ul {padding-left:20px}
+  .scope {display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .scope p {margin:7px 0;color:var(--muted)}
+  #health {overflow-x:auto}
+  @media(max-width:760px){.wrap{padding:18px 14px 32px}.flow{grid-template-columns:1fr 1fr}.grid,.gate-layout,.scope{grid-template-columns:1fr}.hero{padding-top:24px}.card{padding:15px}.nav{gap:6px}}
+  @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Checkout Reliability Lab</h1>
+    <a href="https://github.com/chaitanyanaresh/sre-reliability-toolkit">View source on GitHub</a>
+  </header>
+  <main>
+  <div class="hero">
+    <div class="demo-label" id="mode-label">Independent portfolio · simulated data</div>
+    <h2>How do you know a checkout service is reliable?</h2>
+    <p>A checkout outage can interrupt customer purchases. This lab demonstrates how a site reliability engineer detects a simulated failure, measures its impact, and evaluates whether a software release should proceed.</p>
+    <div class="nav"><a href="#monitor">Explore the incident</a><a href="#release">Try the release gate</a><a href="#architecture">How it works</a></div>
+  </div>
+  <section id="architecture">
+    <h2 class="section-heading">How the lab works</h2>
+    <div class="flow" aria-label="Data processing flow">
+      <div><strong>1. Generate telemetry</strong><small>Python creates seven days of synthetic checkout requests and a controlled incident.</small></div>
+      <div><strong>2. Measure reliability</strong><small>Calculate availability, latency, error budgets and burn rates.</small></div>
+      <div><strong>3. Detect and review</strong><small>Evaluate multi-window alerts and generate a post-incident review draft.</small></div>
+      <div><strong>4. Visualize and decide</strong><small>Display measured results; separately test release decisions with a Python gate.</small></div>
+    </div>
+  </section>
+  <section id="monitor">
+    <div class="overview">
+      <h2 id="title">SRE Reliability Dashboard</h2>
+      <span class="pill" id="status-pill">Loading…</span>
+      <span class="sub" id="window"></span>
+    </div>
+    <div class="story" id="story" aria-live="polite"><strong>Scenario:</strong> a controlled checkout failure is intentionally injected into the dataset. A breached SLO means the monitoring system found a simulated reliability issue.</div>
+  </section>
+  <div id="error" role="alert"></div>
+
+  <div class="grid">
+    <div class="card" id="card-availability"></div>
+    <div class="card" id="card-latency"></div>
+    <div class="card" id="card-capacity"></div>
+  </div>
+
+  <section class="card">
+    <h2>Error budget — availability SLO</h2><p class="explain">The number of failed requests permitted by the availability target over this seven-day observation window. A negative balance means the target was missed.</p>
+    <div id="budget"></div>
+  </section>
+
+  <section class="card">
+    <h2>Burn rate — trailing 1 hour (log scale)</h2><p class="explain">A burn rate of 1× uses the budget at its sustainable rate. The spike shows the injected incident. The 6× line is a reference from the six-hour alert rule, not a six-hour time series.</p>
+    <div id="chart"></div>
+    <div class="kv" id="chart-note"></div>
+  </section>
+
+  <section class="card">
+    <h2>Alert decisions at incident end</h2><p class="explain">Page means urgent investigation; ticket means follow-up. These rules were evaluated at the historical incident end. No notifications were sent.</p>
+    <div id="alerts"></div>
+  </section>
+
+  <section class="card">
+    <h2>Incident impact (post-incident review)</h2><p class="explain">The review draft measures errors and budget impact. Root cause, mitigation and action owners remain human investigation tasks.</p>
+    <div id="incident"></div>
+  </section>
+
+  <section class="card">
+    <h2>Health checks</h2><p class="explain">Three local requests probe a healthy endpoint and a deliberately missing endpoint. Mean is average response time; p95 is the 95th percentile. This is a small test fixture, not production uptime.</p>
+    <div id="health"></div>
+  </section>
+
+  <section id="release" class="card">
+    <h2 class="section-heading">Try a software release decision</h2>
+    <p class="caption">Interactive teaching example of the separate Python release gate. Assume a healthy baseline (100 successful requests, p95 40 ms) and a candidate with 100 requests. Change the candidate's failures and latency to see the policy recommendation.</p>
+    <div class="gate-layout">
+      <div>
+        <button class="preset" id="healthy" type="button">Healthy candidate</button>
+        <button class="preset" id="faulty" type="button">Faulty candidate</button>
+        <label for="failures">Candidate failed requests: <output id="fail-value" for="failures">20</output> / 100</label>
+        <input id="failures" type="range" min="0" max="30" value="20" step="1">
+        <label for="latency">Candidate p95 latency: <output id="latency-value" for="latency">260</output> ms</label>
+        <input id="latency" type="range" min="20" max="400" value="260" step="10">
+      </div>
+      <div class="gate-result" id="gate-result" aria-live="polite"></div>
+    </div>
+    <p class="explain">The browser example uses hypothetical inputs, not live probes. The repository's <a href="https://github.com/chaitanyanaresh/sre-reliability-toolkit/tree/main/release_lab">Python release lab</a> measures real loopback HTTP outcomes and returns a PROMOTE or HOLD recommendation. It does not deploy or roll back workloads.</p>
+  </section>
+  <section class="card">
+    <h2>Engineering scope</h2>
+    <div class="scope">
+      <div><strong>Implemented and tested</strong><p>Python SLO analysis, historical alert evaluation, incident report generation, dashboard API, local HTTP checks, release gate, GitHub Actions CI.</p></div>
+      <div><strong>Deployment templates</strong><p>Docker, Kubernetes, Prometheus configuration and GCP Terraform scaffold. AWS EKS, Azure AKS and GCP GKE are portability targets, not verified live deployments.</p></div>
+    </div>
+    <p class="explain">Independent portfolio lab by Chaitanya Naresh Arroju. No real employer data, customer traffic or cloud production deployment is represented.</p>
+  </section>
+  </main>
+  <footer id="footer"></footer>
+</div>
+
+<script id="demo-data" type="application/json">[{"service":"checkout-api","generated_at":"2026-12-18T16:23:39.430468+00:00","data_start":"2026-11-12T00:00:00+00:00","data_end":"2026-11-19T00:00:00+00:00","window_days":7,"status":{"level":"critical","label":"SLO BREACHED"},"slos":{"availability":{"type":"availability","target":0.999,"attainment":0.9986436954570576,"met":false,"error_budget":{"requests":18146367,"errors":24612,"budget_events":18146.367000000017,"consumed_events":24612,"remaining_events":-6465.632999999983,"remaining_pct":-35.6304542942396,"availability":0.9986436954570576},"exhaustion_days_at_24h_burn":null},"latency":{"type":"latency","threshold_ms":300,"target":0.95,"attainment":0.9678282159729272,"met":true}},"burn_windows":{"1h":{"hours":1,"requests":72532,"errors":21,"error_ratio":0.0002895273810180334,"availability":0.9997104726189819,"latency_ok_ratio":0.968455302487178,"burn_rate":0.28952738101803316},"6h":{"hours":6,"requests":510773,"errors":259,"error_ratio":0.0005070745712870493,"availability":0.9994929254287129,"latency_ok_ratio":0.9699886250839413,"burn_rate":0.5070745712870488},"24h":{"hours":24,"requests":2589382,"errors":1231,"error_ratio":0.00047540301122043794,"availability":0.9995245969887796,"latency_ok_ratio":0.9697754135928959,"burn_rate":0.4754030112204375},"72h":{"hours":72,"requests":7777488,"errors":19623,"error_ratio":0.0025230511445340706,"availability":0.9974769488554659,"latency_ok_ratio":0.9647766733937745,"burn_rate":2.5230511445340684}},"capacity":{"avg_rps":30.00391369047619,"daily_requests_last":2589382.0,"growth_requests_per_day":-74.89285714285714,"growth_pct_per_day":-0.0028890080311943433,"ceiling_rps":250.0,"days_to_ceiling":null},"alerts":[{"rule":"fast-burn","severity":"page","fired":true,"evaluated_at":"2026-11-17T16:00:00+00:00","conditions":[{"window_hours":1.0,"burn_rate":60.454020777221956,"threshold":14.4,"fired":true,"reason":"1h burn rate 60.45x >= threshold 14.4x (7,856 errors / 129,950 requests)"},{"window_hours":6.0,"burn_rate":19.427786854071517,"threshold":6.0,"fired":true,"reason":"6h burn rate 19.43x >= threshold 6x (16,244 errors / 836,122 requests)"}]},{"rule":"slow-burn","severity":"ticket","fired":true,"evaluated_at":"2026-11-17T16:00:00+00:00","conditions":[{"window_hours":6.0,"burn_rate":19.427786854071517,"threshold":3.0,"fired":true,"reason":"6h burn rate 19.43x >= threshold 3x (16,244 errors / 836,122 requests)"},{"window_hours":72.0,"burn_rate":2.5224829020511352,"threshold":1.0,"fired":true,"reason":"72h burn rate 2.52x >= threshold 1x (19,639 errors / 7,785,583 requests)"}]}],"incident":{"description":"Injected incident: elevated 5xx error ratio (~6%) and degraded latency","start":"2026-11-17T14:00:00+00:00","end":"2026-11-17T16:00:00+00:00","requests":266395,"errors":16004,"error_ratio":0.06007620263143077,"budget_share_pct":88.19396190984115,"budget_remaining_pct":-35.6304542942396,"detected_by":["fast-burn (page)","slow-burn (ticket)"]},"sources":["outputs/slo_report.json","outputs/alerts.json","outputs/post_incident_review.md","data/request_logs.jsonl","data/incident_window.json"],"health":{"fixture":"local http.server fixture (temporary directory on 127.0.0.1, ephemeral port) \u2014 not the public internet","checked_at":"2026-12-18T16:23:39.950586+00:00","rounds":3,"endpoints":{"http://127.0.0.1:43885/":{"up":true,"checks":3,"successes":3,"success_rate":1.0,"mean_latency_ms":3.5158093333696647,"p95_latency_ms":8.634639000092648,"path":"/"},"http://127.0.0.1:43885/nonexistent":{"up":false,"checks":3,"successes":0,"success_rate":0.0,"mean_latency_ms":1.1820966666770498,"p95_latency_ms":1.7632349999985308,"path":"/nonexistent"}}}},{"window_hours":1,"step_seconds":1800,"thresholds":[{"value":14.4,"label":"fast-burn page threshold (1h)"},{"value":6.0,"label":"fast-burn threshold (6h, reference)"}],"points":[{"ts":1794445200,"iso":"2026-11-12T01:00:00+00:00","burn_rate":0.315630574996569,"error_ratio":0.00031563057499656925},{"ts":1794447000,"iso":"2026-11-12T01:30:00+00:00","burn_rate":0.34921359784024786,"error_ratio":0.0003492135978402482},{"ts":1794448800,"iso":"2026-11-12T02:00:00+00:00","burn_rate":0.4863557495136438,"error_ratio":0.00048635574951364424},{"ts":1794450600,"iso":"2026-11-12T02:30:00+00:00","burn_rate":0.5039801509355935,"error_ratio":0.0005039801509355939},{"ts":1794452400,"iso":"2026-11-12T03:00:00+00:00","burn_rate":0.5060600693302291,"error_ratio":0.0005060600693302295},{"ts":1794454200,"iso":"2026-11-12T03:30:00+00:00","burn_rate":0.5870195306289665,"error_ratio":0.000587019530628967},{"ts":1794456000,"iso":"2026-11-12T04:00:00+00:00","burn_rate":0.6220949340344613,"error_ratio":0.0006220949340344618},{"ts":1794457800,"iso":"2026-11-12T04:30:00+00:00","burn_rate":0.6441366902479921,"error_ratio":0.0006441366902479927},{"ts":1794459600,"iso":"2026-11-12T05:00:00+00:00","burn_rate":0.6218315574245629,"error_ratio":0.0006218315574245634},{"ts":1794461400,"iso":"2026-11-12T05:30:00+00:00","burn_rate":0.6000508517670984,"error_ratio":0.0006000508517670989},{"ts":1794463200,"iso":"2026-11-12T06:00:00+00:00","burn_rate":0.5863039399624761,"error_ratio":0.0005863039399624766},{"ts":1794465000,"iso":"2026-11-12T06:30:00+00:00","burn_rate":0.5624086086011018,"error_ratio":0.0005624086086011023},{"ts":1794466800,"iso":"2026-11-12T07:00:00+00:00","burn_rate":0.5352793712251648,"error_ratio":0.0005352793712251652},{"ts":1794468600,"iso":"2026-11-12T07:30:00+00:00","burn_rate":0.5112300194267403,"error_ratio":0.0005112300194267407},{"ts":1794470400,"iso":"2026-11-12T08:00:00+00:00","burn_rate":0.49276862049424647,"error_ratio":0.0004927686204942469},{"ts":1794472200,"iso":"2026-11-12T08:30:00+00:00","burn_rate":0.47269776492740107,"error_ratio":0.0004726977649274015},{"ts":1794474000,"iso":"2026-11-12T09:00:00+00:00","burn_rate":0.45856834961250936,"error_ratio":0.00045856834961250975},{"ts":1794475800,"iso":"2026-11-12T09:30:00+00:00","burn_rate":0.44995050544440074,"error_ratio":0.00044995050544440114},{"ts":1794477600,"iso":"2026-11-12T10:00:00+00:00","burn_rate":0.4410013671042376,"error_ratio":0.000441001367104238},{"ts":1794479400,"iso":"2026-11-12T10:30:00+00:00","burn_rate":0.43160499510847633,"error_ratio":0.0004316049951084767},{"ts":1794481200,"iso":"2026-11-12T11:00:00+00:00","burn_rate":0.42442119559450764,"error_ratio":0.000424421195594508},{"ts":1794483000,"iso":"2026-11-12T11:30:00+00:00","burn_rate":0.4197506681031464,"error_ratio":0.00041975066810314674},{"ts":1794484800,"iso":"2026-11-12T12:00:00+00:00","burn_rate":0.4171098458779116,"error_ratio":0.00041710984587791197},{"ts":1794486600,"iso":"2026-11-12T12:30:00+00:00","burn_rate":0.4139786800979746,"error_ratio":0.00041397868009797497},{"ts":1794488400,"iso":"2026-11-12T13:00:00+00:00","burn_rate":0.4170286707211117,"error_ratio":0.00041702867072111207},{"ts":1794490200,"iso":"2026-11-12T13:30:00+00:00","burn_rate":0.42144006068736833,"error_ratio":0.00042144006068736874},{"ts":1794492000,"iso":"2026-11-12T14:00:00+00:00","burn_rate":0.42239540433800044,"error_ratio":0.0004223954043380008},{"ts":1794493800,"iso":"2026-11-12T14:30:00+00:00","burn_rate":0.4283327860192175,"error_ratio":0.0004283327860192179},{"ts":1794495600,"iso":"2026-11-12T15:00:00+00:00","burn_rate":0.43834335434946153,"error_ratio":0.00043834335434946194},{"ts":1794497400,"iso":"2026-11-12T15:30:00+00:00","burn_rate":0.44917239985326995,"error_ratio":0.00044917239985327036},{"ts":1794499200,"iso":"2026-11-12T16:00:00+00:00","burn_rate":0.4615491126718305,"error_ratio":0.0004615491126718309},{"ts":1794501000,"iso":"2026-11-12T16:30:00+00:00","burn_rate":0.47611112433641967,"error_ratio":0.0004761111243364201},{"ts":1794502800,"iso":"2026-11-12T17:00:00+00:00","burn_rate":0.4898319060175846,"error_ratio":0.000489831906017585},{"ts":1794504600,"iso":"2026-11-12T17:30:00+00:00","burn_rate":0.5108513337476901,"error_ratio":0.0005108513337476905},{"ts":1794506400,"iso":"2026-11-12T18:00:00+00:00","burn_rate":0.5325806193912599,"error_ratio":0.0005325806193912603},{"ts":1794508200,"iso":"2026-11-12T18:30:00+00:00","burn_rate":0.5528832863382535,"error_ratio":0.000552883286338254},{"ts":1794510000,"iso":"2026-11-12T19:00:00+00:00","burn_rate":0.5813052239962792,"error_ratio":0.0005813052239962797},{"ts":1794511800,"iso":"2026-11-12T19:30:00+00:00","burn_rate":0.613108254480799,"error_ratio":0.0006131082544807995},{"ts":1794513600,"iso":"2026-11-12T20:00:00+00:00","burn_rate":0.631603738237718,"error_ratio":0.0006316037382377186},{"ts":1794515400,"iso":"2026-11-12T20:30:00+00:00","burn_rate":0.6457431055789972,"error_ratio":0.0006457431055789977},{"ts":1794517200,"iso":"2026-11-12T21:00:00+00:00","burn_rate":0.6298771739510789,"error_ratio":0.0006298771739510795},{"ts":1794519000,"iso":"2026-11-12T21:30:00+00:00","burn_rate":0.5262964640221285,"error_ratio":0.000526296464022129},{"ts":1794520800,"iso":"2026-11-12T22:00:00+00:00","burn_rate":0.45662100456620963,"error_ratio":0.00045662100456621003},{"ts":1794522600,"iso":"2026-11-12T22:30:00+00:00","burn_rate":0.4776843926307496,"error_ratio":0.00047768439263075},{"ts":1794524400,"iso":"2026-11-12T23:00:00+00:00","burn_rate":0.41038947284810257,"error_ratio":0.00041038947284810295},{"ts":1794526200,"iso":"2026-11-12T23:30:00+00:00","burn_rate":0.32369879826821113,"error_ratio":0.00032369879826821144},{"ts":1794528000,"iso":"2026-11-13T00:00:00+00:00","burn_rate":0.272446157828059,"error_ratio":0.00027244615782805924},{"ts":1794529800,"iso":"2026-11-13T00:30:00+00:00","burn_rate":0.19433647973348123,"error_ratio":0.0001943364797334814},{"ts":1794531600,"iso":"2026-11-13T01:00:00+00:00","burn_rate":0.2751864388122951,"error_ratio":0.00027518643881229533},{"ts":1794533400,"iso":"2026-11-13T01:30:00+00:00","burn_rate":0.32678848615233763,"error_ratio":0.0003267884861523379},{"ts":1794535200,"iso":"2026-11-13T02:00:00+00:00","burn_rate":0.30917718541221356,"error_ratio":0.00030917718541221385},{"ts":1794537000,"iso":"2026-11-13T02:30:00+00:00","burn_rate":0.32711808963035627,"error_ratio":0.00032711808963035657},{"ts":1794538800,"iso":"2026-11-13T03:00:00+00:00","burn_rate":0.41948974792479654,"error_ratio":0.0004194897479247969},{"ts":1794540600,"iso":"2026-11-13T03:30:00+00:00","burn_rate":0.546547640736017,"error_ratio":0.0005465476407360175},{"ts":1794542400,"iso":"2026-11-13T04:00:00+00:00","burn_rate":0.6131136921012442,"error_ratio":0.0006131136921012448},{"ts":1794544200,"iso":"2026-11-13T04:30:00+00:00","burn_rate":0.6572937323143418,"error_ratio":0.0006572937323143424},{"ts":1794546000,"iso":"2026-11-13T05:00:00+00:00","burn_rate":0.6400955876077488,"error_ratio":0.0006400955876077494},{"ts":1794547800,"iso":"2026-11-13T05:30:00+00:00","burn_rate":0.6093721435680765,"error_ratio":0.000609372143568077},{"ts":1794549600,"iso":"2026-11-13T06:00:00+00:00","burn_rate":0.5824733761127663,"error_ratio":0.0005824733761127668},{"ts":1794551400,"iso":"2026-11-13T06:30:00+00:00","burn_rate":0.5548978987866228,"error_ratio":0.0005548978987866233},{"ts":1794553200,"iso":"2026-11-13T07:00:00+00:00","burn_rate":0.5329922183136122,"error_ratio":0.0005329922183136127},{"ts":1794555000,"iso":"2026-11-13T07:30:00+00:00","burn_rate":0.5158672157786581,"error_ratio":0.0005158672157786585},{"ts":1794556800,"iso":"2026-11-13T08:00:00+00:00","burn_rate":0.4990933138132389,"error_ratio":0.0004990933138132393},{"ts":1794558600,"iso":"2026-11-13T08:30:00+00:00","burn_rate":0.48014596437316903,"error_ratio":0.00048014596437316945},{"ts":1794560400,"iso":"2026-11-13T09:00:00+00:00","burn_rate":0.46276657282788897,"error_ratio":0.0004627665728278894},{"ts":1794562200,"iso":"2026-11-13T09:30:00+00:00","burn_rate":0.45120245454135227,"error_ratio":0.0004512024545413527},{"ts":1794564000,"iso":"2026-11-13T10:00:00+00:00","burn_rate":0.4359704702668135,"error_ratio":0.0004359704702668139},{"ts":1794565800,"iso":"2026-11-13T10:30:00+00:00","burn_rate":0.4266545307155704,"error_ratio":0.00042665453071557077},{"ts":1794567600,"iso":"2026-11-13T11:00:00+00:00","burn_rate":0.4257432768040868,"error_ratio":0.00042574327680408716},{"ts":1794569400,"iso":"2026-11-13T11:30:00+00:00","burn_rate":0.4215022339618396,"error_ratio":0.00042150223396184},{"ts":1794571200,"iso":"2026-11-13T12:00:00+00:00","burn_rate":0.41943669651657783,"error_ratio":0.0004194366965165782},{"ts":1794573000,"iso":"2026-11-13T12:30:00+00:00","burn_rate":0.41940737737576766,"error_ratio":0.00041940737737576806},{"ts":1794574800,"iso":"2026-11-13T13:00:00+00:00","burn_rate":0.4200739330122098,"error_ratio":0.00042007393301221016},{"ts":1794576600,"iso":"2026-11-13T13:30:00+00:00","burn_rate":0.4233909380226228,"error_ratio":0.00042339093802262317},{"ts":1794578400,"iso":"2026-11-13T14:00:00+00:00","burn_rate":0.4287276079143113,"error_ratio":0.00042872760791431167},{"ts":1794580200,"iso":"2026-11-13T14:30:00+00:00","burn_rate":0.4354294422874556,"error_ratio":0.000435429442287456},{"ts":1794582000,"iso":"2026-11-13T15:00:00+00:00","burn_rate":0.44232130219391325,"error_ratio":0.00044232130219391363},{"ts":1794583800,"iso":"2026-11-13T15:30:00+00:00","burn_rate":0.4521408871004201,"error_ratio":0.0004521408871004205},{"ts":1794585600,"iso":"2026-11-13T16:00:00+00:00","burn_rate":0.464658824258288,"error_ratio":0.00046465882425828837},{"ts":1794587400,"iso":"2026-11-13T16:30:00+00:00","burn_rate":0.4805843906189923,"error_ratio":0.0004805843906189927},{"ts":1794589200,"iso":"2026-11-13T17:00:00+00:00","burn_rate":0.49646270323941866,"error_ratio":0.0004964627032394191},{"ts":1794591000,"iso":"2026-11-13T17:30:00+00:00","burn_rate":0.5101346755543459,"error_ratio":0.0005101346755543464},{"ts":1794592800,"iso":"2026-11-13T18:00:00+00:00","burn_rate":0.5333522969705585,"error_ratio":0.000533352296970559},{"ts":1794594600,"iso":"2026-11-13T18:30:00+00:00","burn_rate":0.5565243201127884,"error_ratio":0.0005565243201127889},{"ts":1794596400,"iso":"2026-11-13T19:00:00+00:00","burn_rate":0.572836111588474,"error_ratio":0.0005728361115884745},{"ts":1794598200,"iso":"2026-11-13T19:30:00+00:00","burn_rate":0.6021073758153532,"error_ratio":0.0006021073758153537},{"ts":1794600000,"iso":"2026-11-13T20:00:00+00:00","burn_rate":0.6229477040681648,"error_ratio":0.0006229477040681653},{"ts":1794601800,"iso":"2026-11-13T20:30:00+00:00","burn_rate":0.6289516369293914,"error_ratio":0.0006289516369293919},{"ts":1794603600,"iso":"2026-11-13T21:00:00+00:00","burn_rate":0.5932439977666103,"error_ratio":0.0005932439977666108},{"ts":1794605400,"iso":"2026-11-13T21:30:00+00:00","burn_rate":0.5987804430975273,"error_ratio":0.0005987804430975279},{"ts":1794607200,"iso":"2026-11-13T22:00:00+00:00","burn_rate":0.5721187464242573,"error_ratio":0.0005721187464242578},{"ts":1794609000,"iso":"2026-11-13T22:30:00+00:00","burn_rate":0.45235418039884673,"error_ratio":0.00045235418039884715},{"ts":1794610800,"iso":"2026-11-13T23:00:00+00:00","burn_rate":0.43566656985187296,"error_ratio":0.00043566656985187334},{"ts":1794612600,"iso":"2026-11-13T23:30:00+00:00","burn_rate":0.3012048192771082,"error_ratio":0.00030120481927710846},{"ts":1794614400,"iso":"2026-11-14T00:00:00+00:00","burn_rate":0.24679847533386326,"error_ratio":0.0002467984753338635},{"ts":1794616200,"iso":"2026-11-14T00:30:00+00:00","burn_rate":0.395834186424252,"error_ratio":0.00039583418642425236},{"ts":1794618000,"iso":"2026-11-14T01:00:00+00:00","burn_rate":0.41379310344827547,"error_ratio":0.00041379310344827585},{"ts":1794619800,"iso":"2026-11-14T01:30:00+00:00","burn_rate":0.3161598944300872,"error_ratio":0.00031615989443008744},{"ts":1794621600,"iso":"2026-11-14T02:00:00+00:00","burn_rate":0.27112394431114156,"error_ratio":0.00027112394431114183},{"ts":1794623400,"iso":"2026-11-14T02:30:00+00:00","burn_rate":0.39320025689083415,"error_ratio":0.0003932002568908345},{"ts":1794625200,"iso":"2026-11-14T03:00:00+00:00","burn_rate":0.5264807270448131,"error_ratio":0.0005264807270448135},{"ts":1794627000,"iso":"2026-11-14T03:30:00+00:00","burn_rate":0.6125905372779353,"error_ratio":0.0006125905372779359},{"ts":1794628800,"iso":"2026-11-14T04:00:00+00:00","burn_rate":0.6374077207458824,"error_ratio":0.0006374077207458829},{"ts":1794630600,"iso":"2026-11-14T04:30:00+00:00","burn_rate":0.6228519947947364,"error_ratio":0.0006228519947947369},{"ts":1794632400,"iso":"2026-11-14T05:00:00+00:00","burn_rate":0.6243254111024099,"error_ratio":0.0006243254111024105},{"ts":1794634200,"iso":"2026-11-14T05:30:00+00:00","burn_rate":0.6086797735711237,"error_ratio":0.0006086797735711242},{"ts":1794636000,"iso":"2026-11-14T06:00:00+00:00","burn_rate":0.5791058605513083,"error_ratio":0.0005791058605513088},{"ts":1794637800,"iso":"2026-11-14T06:30:00+00:00","burn_rate":0.5537354067648004,"error_ratio":0.0005537354067648008},{"ts":1794639600,"iso":"2026-11-14T07:00:00+00:00","burn_rate":0.5371530886302592,"error_ratio":0.0005371530886302597},{"ts":1794641400,"iso":"2026-11-14T07:30:00+00:00","burn_rate":0.5153709382327926,"error_ratio":0.000515370938232793},{"ts":1794643200,"iso":"2026-11-14T08:00:00+00:00","burn_rate":0.4959046540651779,"error_ratio":0.0004959046540651783},{"ts":1794645000,"iso":"2026-11-14T08:30:00+00:00","burn_rate":0.47811812705192325,"error_ratio":0.00047811812705192365},{"ts":1794646800,"iso":"2026-11-14T09:00:00+00:00","burn_rate":0.4602497622042891,"error_ratio":0.0004602497622042895},{"ts":1794648600,"iso":"2026-11-14T09:30:00+00:00","burn_rate":0.44953922229714505,"error_ratio":0.0004495392222971454},{"ts":1794650400,"iso":"2026-11-14T10:00:00+00:00","burn_rate":0.43845226350981,"error_ratio":0.00043845226350981036},{"ts":1794652200,"iso":"2026-11-14T10:30:00+00:00","burn_rate":0.42982713785272647,"error_ratio":0.0004298271378527269},{"ts":1794654000,"iso":"2026-11-14T11:00:00+00:00","burn_rate":0.42431914457260417,"error_ratio":0.0004243191445726045},{"ts":1794655800,"iso":"2026-11-14T11:30:00+00:00","burn_rate":0.42232107663719765,"error_ratio":0.000422321076637198},{"ts":1794657600,"iso":"2026-11-14T12:00:00+00:00","burn_rate":0.4229134507623011,"error_ratio":0.0004229134507623015},{"ts":1794659400,"iso":"2026-11-14T12:30:00+00:00","burn_rate":0.41905879394879064,"error_ratio":0.00041905879394879103},{"ts":1794661200,"iso":"2026-11-14T13:00:00+00:00","burn_rate":0.41571110849367043,"error_ratio":0.0004157111084936708},{"ts":1794663000,"iso":"2026-11-14T13:30:00+00:00","burn_rate":0.4205008164724183,"error_ratio":0.0004205008164724187},{"ts":1794664800,"iso":"2026-11-14T14:00:00+00:00","burn_rate":0.42664239545483595,"error_ratio":0.00042664239545483633},{"ts":1794666600,"iso":"2026-11-14T14:30:00+00:00","burn_rate":0.4297563281619318,"error_ratio":0.0004297563281619322},{"ts":1794668400,"iso":"2026-11-14T15:00:00+00:00","burn_rate":0.4386959033114225,"error_ratio":0.0004386959033114229},{"ts":1794670200,"iso":"2026-11-14T15:30:00+00:00","burn_rate":0.4482596319788418,"error_ratio":0.00044825963197884215},{"ts":1794672000,"iso":"2026-11-14T16:00:00+00:00","burn_rate":0.4562945837832901,"error_ratio":0.00045629458378329047},{"ts":1794673800,"iso":"2026-11-14T16:30:00+00:00","burn_rate":0.4732234403344108,"error_ratio":0.00047322344033441123},{"ts":1794675600,"iso":"2026-11-14T17:00:00+00:00","burn_rate":0.4926715112698604,"error_ratio":0.0004926715112698608},{"ts":1794677400,"iso":"2026-11-14T17:30:00+00:00","burn_rate":0.5090828871787471,"error_ratio":0.0005090828871787475},{"ts":1794679200,"iso":"2026-11-14T18:00:00+00:00","burn_rate":0.5314155137902321,"error_ratio":0.0005314155137902326},{"ts":1794681000,"iso":"2026-11-14T18:30:00+00:00","burn_rate":0.5567722059314794,"error_ratio":0.0005567722059314799},{"ts":1794682800,"iso":"2026-11-14T19:00:00+00:00","burn_rate":0.5796933422219641,"error_ratio":0.0005796933422219646},{"ts":1794684600,"iso":"2026-11-14T19:30:00+00:00","burn_rate":0.6079766536964976,"error_ratio":0.0006079766536964981},{"ts":1794686400,"iso":"2026-11-14T20:00:00+00:00","burn_rate":0.641649466896234,"error_ratio":0.0006416494668962346},{"ts":1794688200,"iso":"2026-11-14T20:30:00+00:00","burn_rate":0.6600955460332727,"error_ratio":0.0006600955460332733},{"ts":1794690000,"iso":"2026-11-14T21:00:00+00:00","burn_rate":0.6254270856256002,"error_ratio":0.0006254270856256008},{"ts":1794691800,"iso":"2026-11-14T21:30:00+00:00","burn_rate":0.5874736236332241,"error_ratio":0.0005874736236332246},{"ts":1794693600,"iso":"2026-11-14T22:00:00+00:00","burn_rate":0.5003064376930866,"error_ratio":0.000500306437693087},{"ts":1794695400,"iso":"2026-11-14T22:30:00+00:00","burn_rate":0.41474953016654753,"error_ratio":0.0004147495301665479},{"ts":1794697200,"iso":"2026-11-14T23:00:00+00:00","burn_rate":0.42603613318954575,"error_ratio":0.0004260361331895461},{"ts":1794699000,"iso":"2026-11-14T23:30:00+00:00","burn_rate":0.39136830456551336,"error_ratio":0.0003913683045655137},{"ts":1794700800,"iso":"2026-11-15T00:00:00+00:00","burn_rate":0.3363515277086386,"error_ratio":0.00033635152770863886},{"ts":1794702600,"iso":"2026-11-15T00:30:00+00:00","burn_rate":0.36246962638778846,"error_ratio":0.0003624696263877888},{"ts":1794704400,"iso":"2026-11-15T01:00:00+00:00","burn_rate":0.3159991756543241,"error_ratio":0.0003159991756543244},{"ts":1794706200,"iso":"2026-11-15T01:30:00+00:00","burn_rate":0.2651372434099438,"error_ratio":0.00026513724340994404},{"ts":1794708000,"iso":"2026-11-15T02:00:00+00:00","burn_rate":0.3808953762022007,"error_ratio":0.00038089537620220103},{"ts":1794709800,"iso":"2026-11-15T02:30:00+00:00","burn_rate":0.4472801420772212,"error_ratio":0.0004472801420772216},{"ts":1794711600,"iso":"2026-11-15T03:00:00+00:00","burn_rate":0.5572159465072687,"error_ratio":0.0005572159465072692},{"ts":1794713400,"iso":"2026-11-15T03:30:00+00:00","burn_rate":0.5975391144226425,"error_ratio":0.000597539114422643},{"ts":1794715200,"iso":"2026-11-15T04:00:00+00:00","burn_rate":0.5919907138711544,"error_ratio":0.0005919907138711549},{"ts":1794717000,"iso":"2026-11-15T04:30:00+00:00","burn_rate":0.651386680798445,"error_ratio":0.0006513866807984455},{"ts":1794718800,"iso":"2026-11-15T05:00:00+00:00","burn_rate":0.6299212598425191,"error_ratio":0.0006299212598425197},{"ts":1794720600,"iso":"2026-11-15T05:30:00+00:00","burn_rate":0.6023854463676152,"error_ratio":0.0006023854463676157},{"ts":1794722400,"iso":"2026-11-15T06:00:00+00:00","burn_rate":0.5804841237592147,"error_ratio":0.0005804841237592152},{"ts":1794724200,"iso":"2026-11-15T06:30:00+00:00","burn_rate":0.5508023354019016,"error_ratio":0.0005508023354019021},{"ts":1794726000,"iso":"2026-11-15T07:00:00+00:00","burn_rate":0.5262050094716898,"error_ratio":0.0005262050094716902},{"ts":1794727800,"iso":"2026-11-15T07:30:00+00:00","burn_rate":0.5091131249363604,"error_ratio":0.0005091131249363609},{"ts":1794729600,"iso":"2026-11-15T08:00:00+00:00","burn_rate":0.4926876934825625,"error_ratio":0.0004926876934825629},{"ts":1794731400,"iso":"2026-11-15T08:30:00+00:00","burn_rate":0.47595249994050554,"error_ratio":0.00047595249994050596},{"ts":1794733200,"iso":"2026-11-15T09:00:00+00:00","burn_rate":0.4623422257154742,"error_ratio":0.0004623422257154746},{"ts":1794735000,"iso":"2026-11-15T09:30:00+00:00","burn_rate":0.4478246915607433,"error_ratio":0.00044782469156074366},{"ts":1794736800,"iso":"2026-11-15T10:00:00+00:00","burn_rate":0.44017636399650756,"error_ratio":0.0004401763639965079},{"ts":1794738600,"iso":"2026-11-15T10:30:00+00:00","burn_rate":0.4365954288458596,"error_ratio":0.00043659542884586},{"ts":1794740400,"iso":"2026-11-15T11:00:00+00:00","burn_rate":0.4279905842071471,"error_ratio":0.00042799058420714745},{"ts":1794742200,"iso":"2026-11-15T11:30:00+00:00","burn_rate":0.4234208167787552,"error_ratio":0.00042342081677875556},{"ts":1794744000,"iso":"2026-11-15T12:00:00+00:00","burn_rate":0.4189680816149819,"error_ratio":0.0004189680816149823},{"ts":1794745800,"iso":"2026-11-15T12:30:00+00:00","burn_rate":0.415219166516726,"error_ratio":0.0004152191665167264},{"ts":1794747600,"iso":"2026-11-15T13:00:00+00:00","burn_rate":0.4168316625330856,"error_ratio":0.000416831662533086},{"ts":1794749400,"iso":"2026-11-15T13:30:00+00:00","burn_rate":0.4177807486631012,"error_ratio":0.0004177807486631016},{"ts":1794751200,"iso":"2026-11-15T14:00:00+00:00","burn_rate":0.42346863156111675,"error_ratio":0.00042346863156111713},{"ts":1794753000,"iso":"2026-11-15T14:30:00+00:00","burn_rate":0.43249477402148023,"error_ratio":0.0004324947740214806},{"ts":1794754800,"iso":"2026-11-15T15:00:00+00:00","burn_rate":0.4385355835081381,"error_ratio":0.0004385355835081385},{"ts":1794756600,"iso":"2026-11-15T15:30:00+00:00","burn_rate":0.44960322515380136,"error_ratio":0.00044960322515380177},{"ts":1794758400,"iso":"2026-11-15T16:00:00+00:00","burn_rate":0.46395459431036973,"error_ratio":0.00046395459431037016},{"ts":1794760200,"iso":"2026-11-15T16:30:00+00:00","burn_rate":0.4727238347357469,"error_ratio":0.00047272383473574735},{"ts":1794762000,"iso":"2026-11-15T17:00:00+00:00","burn_rate":0.4906530592218238,"error_ratio":0.0004906530592218242},{"ts":1794763800,"iso":"2026-11-15T17:30:00+00:00","burn_rate":0.5128906517130543,"error_ratio":0.0005128906517130547},{"ts":1794765600,"iso":"2026-11-15T18:00:00+00:00","burn_rate":0.528420199742835,"error_ratio":0.0005284201997428355},{"ts":1794767400,"iso":"2026-11-15T18:30:00+00:00","burn_rate":0.5550467626897562,"error_ratio":0.0005550467626897566},{"ts":1794769200,"iso":"2026-11-15T19:00:00+00:00","burn_rate":0.5804897398438478,"error_ratio":0.0005804897398438483},{"ts":1794771000,"iso":"2026-11-15T19:30:00+00:00","burn_rate":0.6030332572841387,"error_ratio":0.0006030332572841392},{"ts":1794772800,"iso":"2026-11-15T20:00:00+00:00","burn_rate":0.622632151035785,"error_ratio":0.0006226321510357855},{"ts":1794774600,"iso":"2026-11-15T20:30:00+00:00","burn_rate":0.6077012319761333,"error_ratio":0.0006077012319761339},{"ts":1794776400,"iso":"2026-11-15T21:00:00+00:00","burn_rate":0.5931060147927613,"error_ratio":0.0005931060147927618},{"ts":1794778200,"iso":"2026-11-15T21:30:00+00:00","burn_rate":0.5938458182347018,"error_ratio":0.0005938458182347024},{"ts":1794780000,"iso":"2026-11-15T22:00:00+00:00","burn_rate":0.5162557606587923,"error_ratio":0.0005162557606587928},{"ts":1794781800,"iso":"2026-11-15T22:30:00+00:00","burn_rate":0.4171228948328898,"error_ratio":0.00041712289483289015},{"ts":1794783600,"iso":"2026-11-15T23:00:00+00:00","burn_rate":0.3866460455442373,"error_ratio":0.00038664604554423764},{"ts":1794785400,"iso":"2026-11-15T23:30:00+00:00","burn_rate":0.3408920463067753,"error_ratio":0.00034089204630677555},{"ts":1794787200,"iso":"2026-11-16T00:00:00+00:00","burn_rate":0.2636508707416913,"error_ratio":0.0002636508707416915},{"ts":1794789000,"iso":"2026-11-16T00:30:00+00:00","burn_rate":0.26419711886089303,"error_ratio":0.0002641971188608933},{"ts":1794790800,"iso":"2026-11-16T01:00:00+00:00","burn_rate":0.33191807155600395,"error_ratio":0.00033191807155600423},{"ts":1794792600,"iso":"2026-11-16T01:30:00+00:00","burn_rate":0.3823569575310662,"error_ratio":0.0003823569575310665},{"ts":1794794400,"iso":"2026-11-16T02:00:00+00:00","burn_rate":0.4757939812061373,"error_ratio":0.00047579398120613773},{"ts":1794796200,"iso":"2026-11-16T02:30:00+00:00","burn_rate":0.5892374498827925,"error_ratio":0.000589237449882793},{"ts":1794798000,"iso":"2026-11-16T03:00:00+00:00","burn_rate":0.563690796808257,"error_ratio":0.0005636907968082574},{"ts":1794799800,"iso":"2026-11-16T03:30:00+00:00","burn_rate":0.5792064871126551,"error_ratio":0.0005792064871126556},{"ts":1794801600,"iso":"2026-11-16T04:00:00+00:00","burn_rate":0.6537147051402613,"error_ratio":0.0006537147051402619},{"ts":1794803400,"iso":"2026-11-16T04:30:00+00:00","burn_rate":0.6383798360024209,"error_ratio":0.0006383798360024215},{"ts":1794805200,"iso":"2026-11-16T05:00:00+00:00","burn_rate":0.6192743812594754,"error_ratio":0.000619274381259476},{"ts":1794807000,"iso":"2026-11-16T05:30:00+00:00","burn_rate":0.6001912473805208,"error_ratio":0.0006001912473805213},{"ts":1794808800,"iso":"2026-11-16T06:00:00+00:00","burn_rate":0.5790276196174552,"error_ratio":0.0005790276196174557},{"ts":1794810600,"iso":"2026-11-16T06:30:00+00:00","burn_rate":0.5540268518347518,"error_ratio":0.0005540268518347523},{"ts":1794812400,"iso":"2026-11-16T07:00:00+00:00","burn_rate":0.5309217686773849,"error_ratio":0.0005309217686773854},{"ts":1794814200,"iso":"2026-11-16T07:30:00+00:00","burn_rate":0.512776685753354,"error_ratio":0.0005127766857533544},{"ts":1794816000,"iso":"2026-11-16T08:00:00+00:00","burn_rate":0.49577762720827573,"error_ratio":0.0004957776272082762},{"ts":1794817800,"iso":"2026-11-16T08:30:00+00:00","burn_rate":0.4796661523579584,"error_ratio":0.00047966615235795883},{"ts":1794819600,"iso":"2026-11-16T09:00:00+00:00","burn_rate":0.46692970373310255,"error_ratio":0.000466929703733103},{"ts":1794821400,"iso":"2026-11-16T09:30:00+00:00","burn_rate":0.45076856039547386,"error_ratio":0.00045076856039547427},{"ts":1794823200,"iso":"2026-11-16T10:00:00+00:00","burn_rate":0.4378283712784585,"error_ratio":0.00043782837127845885},{"ts":1794825000,"iso":"2026-11-16T10:30:00+00:00","burn_rate":0.432610153360299,"error_ratio":0.0004326101533602994},{"ts":1794826800,"iso":"2026-11-16T11:00:00+00:00","burn_rate":0.42190829120110224,"error_ratio":0.0004219082912011026},{"ts":1794828600,"iso":"2026-11-16T11:30:00+00:00","burn_rate":0.41922569015029204,"error_ratio":0.0004192256901502924},{"ts":1794830400,"iso":"2026-11-16T12:00:00+00:00","burn_rate":0.4197506681031464,"error_ratio":0.00041975066810314674},{"ts":1794832200,"iso":"2026-11-16T12:30:00+00:00","burn_rate":0.4170634562048612,"error_ratio":0.00041706345620486155},{"ts":1794834000,"iso":"2026-11-16T13:00:00+00:00","burn_rate":0.41854430291446315,"error_ratio":0.0004185443029144635},{"ts":1794835800,"iso":"2026-11-16T13:30:00+00:00","burn_rate":0.4229134507623011,"error_ratio":0.0004229134507623015},{"ts":1794837600,"iso":"2026-11-16T14:00:00+00:00","burn_rate":0.4246404710678288,"error_ratio":0.0004246404710678292},{"ts":1794839400,"iso":"2026-11-16T14:30:00+00:00","burn_rate":0.42958401947447517,"error_ratio":0.0004295840194744755},{"ts":1794841200,"iso":"2026-11-16T15:00:00+00:00","burn_rate":0.44184248315475494,"error_ratio":0.0004418424831547553},{"ts":1794843000,"iso":"2026-11-16T15:30:00+00:00","burn_rate":0.45256036023804636,"error_ratio":0.00045256036023804677},{"ts":1794844800,"iso":"2026-11-16T16:00:00+00:00","burn_rate":0.4614852132446252,"error_ratio":0.0004614852132446256},{"ts":1794846600,"iso":"2026-11-16T16:30:00+00:00","burn_rate":0.4735969689793981,"error_ratio":0.0004735969689793985},{"ts":1794848400,"iso":"2026-11-16T17:00:00+00:00","burn_rate":0.49085777395999464,"error_ratio":0.0004908577739599951},{"ts":1794850200,"iso":"2026-11-16T17:30:00+00:00","burn_rate":0.5107687069038899,"error_ratio":0.0005107687069038903},{"ts":1794852000,"iso":"2026-11-16T18:00:00+00:00","burn_rate":0.5317074899861751,"error_ratio":0.0005317074899861756},{"ts":1794853800,"iso":"2026-11-16T18:30:00+00:00","burn_rate":0.5526490310220318,"error_ratio":0.0005526490310220323},{"ts":1794855600,"iso":"2026-11-16T19:00:00+00:00","burn_rate":0.5829374216677835,"error_ratio":0.000582937421667784},{"ts":1794857400,"iso":"2026-11-16T19:30:00+00:00","burn_rate":0.5896705978039849,"error_ratio":0.0005896705978039854},{"ts":1794859200,"iso":"2026-11-16T20:00:00+00:00","burn_rate":0.6044410510911746,"error_ratio":0.0006044410510911752},{"ts":1794861000,"iso":"2026-11-16T20:30:00+00:00","burn_rate":0.6343412310671395,"error_ratio":0.00063434123106714},{"ts":1794862800,"iso":"2026-11-16T21:00:00+00:00","burn_rate":0.6338815448269498,"error_ratio":0.0006338815448269504},{"ts":1794864600,"iso":"2026-11-16T21:30:00+00:00","burn_rate":0.5831181349739971,"error_ratio":0.0005831181349739977},{"ts":1794866400,"iso":"2026-11-16T22:00:00+00:00","burn_rate":0.48651480751478215,"error_ratio":0.0004865148075147826},{"ts":1794868200,"iso":"2026-11-16T22:30:00+00:00","burn_rate":0.41537942314182574,"error_ratio":0.0004153794231418261},{"ts":1794870000,"iso":"2026-11-16T23:00:00+00:00","burn_rate":0.32946758039008933,"error_ratio":0.0003294675803900896},{"ts":1794871800,"iso":"2026-11-16T23:30:00+00:00","burn_rate":0.3214271364859976,"error_ratio":0.00032142713648599785},{"ts":1794873600,"iso":"2026-11-17T00:00:00+00:00","burn_rate":0.32898795081630106,"error_ratio":0.00032898795081630133},{"ts":1794875400,"iso":"2026-11-17T00:30:00+00:00","burn_rate":0.3088716357561035,"error_ratio":0.00030887163575610375},{"ts":1794877200,"iso":"2026-11-17T01:00:00+00:00","burn_rate":0.3305830658824499,"error_ratio":0.0003305830658824502},{"ts":1794879000,"iso":"2026-11-17T01:30:00+00:00","burn_rate":0.31124402885096797,"error_ratio":0.00031124402885096824},{"ts":1794880800,"iso":"2026-11-17T02:00:00+00:00","burn_rate":0.3243462396107842,"error_ratio":0.0003243462396107845},{"ts":1794882600,"iso":"2026-11-17T02:30:00+00:00","burn_rate":0.4176782311326908,"error_ratio":0.00041767823113269116},{"ts":1794884400,"iso":"2026-11-17T03:00:00+00:00","burn_rate":0.5041910884225117,"error_ratio":0.0005041910884225121},{"ts":1794886200,"iso":"2026-11-17T03:30:00+00:00","burn_rate":0.5221741875941124,"error_ratio":0.0005221741875941128},{"ts":1794888000,"iso":"2026-11-17T04:00:00+00:00","burn_rate":0.5941562980567588,"error_ratio":0.0005941562980567594},{"ts":1794889800,"iso":"2026-11-17T04:30:00+00:00","burn_rate":0.6548352367950804,"error_ratio":0.0006548352367950809},{"ts":1794891600,"iso":"2026-11-17T05:00:00+00:00","burn_rate":0.6378228978420319,"error_ratio":0.0006378228978420325},{"ts":1794893400,"iso":"2026-11-17T05:30:00+00:00","burn_rate":0.6141751627564176,"error_ratio":0.0006141751627564182},{"ts":1794895200,"iso":"2026-11-17T06:00:00+00:00","burn_rate":0.5784136042879723,"error_ratio":0.0005784136042879728},{"ts":1794897000,"iso":"2026-11-17T06:30:00+00:00","burn_rate":0.5509085400005505,"error_ratio":0.0005509085400005509},{"ts":1794898800,"iso":"2026-11-17T07:00:00+00:00","burn_rate":0.5282015617159503,"error_ratio":0.0005282015617159508},{"ts":1794900600,"iso":"2026-11-17T07:30:00+00:00","burn_rate":0.505373808160102,"error_ratio":0.0005053738081601025},{"ts":1794902400,"iso":"2026-11-17T08:00:00+00:00","burn_rate":0.489699977147334,"error_ratio":0.0004896999771473344},{"ts":1794904200,"iso":"2026-11-17T08:30:00+00:00","burn_rate":0.4737989197384626,"error_ratio":0.000473798919738463},{"ts":1794906000,"iso":"2026-11-17T09:00:00+00:00","burn_rate":0.4598264921369665,"error_ratio":0.00045982649213696696},{"ts":1794907800,"iso":"2026-11-17T09:30:00+00:00","burn_rate":0.4481792717086831,"error_ratio":0.0004481792717086835},{"ts":1794909600,"iso":"2026-11-17T10:00:00+00:00","burn_rate":0.4385195579722852,"error_ratio":0.00043851955797228557},{"ts":1794911400,"iso":"2026-11-17T10:30:00+00:00","burn_rate":0.4307157778368014,"error_ratio":0.0004307157778368018},{"ts":1794913200,"iso":"2026-11-17T11:00:00+00:00","burn_rate":0.4263028882020672,"error_ratio":0.00042630288820206754},{"ts":1794915000,"iso":"2026-11-17T11:30:00+00:00","burn_rate":0.4224370392796037,"error_ratio":0.00042243703927960405},{"ts":1794916800,"iso":"2026-11-17T12:00:00+00:00","burn_rate":0.41864651581437173,"error_ratio":0.0004186465158143721},{"ts":1794918600,"iso":"2026-11-17T12:30:00+00:00","burn_rate":0.4165422825128604,"error_ratio":0.00041654228251286076},{"ts":1794920400,"iso":"2026-11-17T13:00:00+00:00","burn_rate":0.41694752715370736,"error_ratio":0.0004169475271537077},{"ts":1794922200,"iso":"2026-11-17T13:30:00+00:00","burn_rate":0.4198564091080847,"error_ratio":0.00041985640910808506},{"ts":1794924000,"iso":"2026-11-17T14:00:00+00:00","burn_rate":0.4232505643340854,"error_ratio":0.00042325056433408577},{"ts":1794925800,"iso":"2026-11-17T14:30:00+00:00","burn_rate":29.883277409733548,"error_ratio":0.029883277409733573},{"ts":1794927600,"iso":"2026-11-17T15:00:00+00:00","burn_rate":59.71636923302424,"error_ratio":0.05971636923302429},{"ts":1794929400,"iso":"2026-11-17T15:30:00+00:00","burn_rate":59.57690022636509,"error_ratio":0.059576900226365144},{"ts":1794931200,"iso":"2026-11-17T16:00:00+00:00","burn_rate":60.454020777221956,"error_ratio":0.060454020777222006},{"ts":1794933000,"iso":"2026-11-17T16:30:00+00:00","burn_rate":31.62955062797469,"error_ratio":0.03162955062797472},{"ts":1794934800,"iso":"2026-11-17T17:00:00+00:00","burn_rate":0.4982602413240431,"error_ratio":0.0004982602413240436},{"ts":1794936600,"iso":"2026-11-17T17:30:00+00:00","burn_rate":0.5175626250776338,"error_ratio":0.0005175626250776343},{"ts":1794938400,"iso":"2026-11-17T18:00:00+00:00","burn_rate":0.538541629267942,"error_ratio":0.0005385416292679425},{"ts":1794940200,"iso":"2026-11-17T18:30:00+00:00","burn_rate":0.5565759447876658,"error_ratio":0.0005565759447876663},{"ts":1794942000,"iso":"2026-11-17T19:00:00+00:00","burn_rate":0.5753188225141428,"error_ratio":0.0005753188225141433},{"ts":1794943800,"iso":"2026-11-17T19:30:00+00:00","burn_rate":0.606765434595742,"error_ratio":0.0006067654345957425},{"ts":1794945600,"iso":"2026-11-17T20:00:00+00:00","burn_rate":0.6262205994735496,"error_ratio":0.0006262205994735502},{"ts":1794947400,"iso":"2026-11-17T20:30:00+00:00","burn_rate":0.5954021721153311,"error_ratio":0.0005954021721153316},{"ts":1794949200,"iso":"2026-11-17T21:00:00+00:00","burn_rate":0.5695886175270549,"error_ratio":0.0005695886175270554},{"ts":1794951000,"iso":"2026-11-17T21:30:00+00:00","burn_rate":0.5594609715161387,"error_ratio":0.0005594609715161393},{"ts":1794952800,"iso":"2026-11-17T22:00:00+00:00","burn_rate":0.5491351121982873,"error_ratio":0.0005491351121982877},{"ts":1794954600,"iso":"2026-11-17T22:30:00+00:00","burn_rate":0.4661461368138908,"error_ratio":0.0004661461368138912},{"ts":1794956400,"iso":"2026-11-17T23:00:00+00:00","burn_rate":0.41658267822347606,"error_ratio":0.00041658267822347643},{"ts":1794958200,"iso":"2026-11-17T23:30:00+00:00","burn_rate":0.39431640492215614,"error_ratio":0.0003943164049221565},{"ts":1794960000,"iso":"2026-11-18T00:00:00+00:00","burn_rate":0.3583290839179148,"error_ratio":0.0003583290839179151},{"ts":1794961800,"iso":"2026-11-18T00:30:00+00:00","burn_rate":0.3418102269619904,"error_ratio":0.0003418102269619907},{"ts":1794963600,"iso":"2026-11-18T01:00:00+00:00","burn_rate":0.285683190945203,"error_ratio":0.00028568319094520323},{"ts":1794965400,"iso":"2026-11-18T01:30:00+00:00","burn_rate":0.28842192006592476,"error_ratio":0.000288421920065925},{"ts":1794967200,"iso":"2026-11-18T02:00:00+00:00","burn_rate":0.3640236750212344,"error_ratio":0.0003640236750212347},{"ts":1794969000,"iso":"2026-11-18T02:30:00+00:00","burn_rate":0.4565733517701997,"error_ratio":0.0004565733517702001},{"ts":1794970800,"iso":"2026-11-18T03:00:00+00:00","burn_rate":0.47770500458848186,"error_ratio":0.0004777050045884823},{"ts":1794972600,"iso":"2026-11-18T03:30:00+00:00","burn_rate":0.4872463273808069,"error_ratio":0.00048724632738080735},{"ts":1794974400,"iso":"2026-11-18T04:00:00+00:00","burn_rate":0.5547751980075303,"error_ratio":0.0005547751980075308},{"ts":1794976200,"iso":"2026-11-18T04:30:00+00:00","burn_rate":0.6140311704550523,"error_ratio":0.0006140311704550529},{"ts":1794978000,"iso":"2026-11-18T05:00:00+00:00","burn_rate":0.6227044370329711,"error_ratio":0.0006227044370329716},{"ts":1794979800,"iso":"2026-11-18T05:30:00+00:00","burn_rate":0.6060116354233996,"error_ratio":0.0006060116354234001},{"ts":1794981600,"iso":"2026-11-18T06:00:00+00:00","burn_rate":0.580439198993905,"error_ratio":0.0005804391989939054},{"ts":1794983400,"iso":"2026-11-18T06:30:00+00:00","burn_rate":0.55623024223827,"error_ratio":0.0005562302422382705},{"ts":1794985200,"iso":"2026-11-18T07:00:00+00:00","burn_rate":0.5325144444543053,"error_ratio":0.0005325144444543058},{"ts":1794987000,"iso":"2026-11-18T07:30:00+00:00","burn_rate":0.5147386843279224,"error_ratio":0.0005147386843279228},{"ts":1794988800,"iso":"2026-11-18T08:00:00+00:00","burn_rate":0.4962614967246737,"error_ratio":0.0004962614967246741},{"ts":1794990600,"iso":"2026-11-18T08:30:00+00:00","burn_rate":0.47914520495436097,"error_ratio":0.0004791452049543614},{"ts":1794992400,"iso":"2026-11-18T09:00:00+00:00","burn_rate":0.4632203075782838,"error_ratio":0.0004632203075782842},{"ts":1794994200,"iso":"2026-11-18T09:30:00+00:00","burn_rate":0.4492060283449,"error_ratio":0.0004492060283449004},{"ts":1794996000,"iso":"2026-11-18T10:00:00+00:00","burn_rate":0.44288614135449306,"error_ratio":0.00044288614135449346},{"ts":1794997800,"iso":"2026-11-18T10:30:00+00:00","burn_rate":0.43443946448095305,"error_ratio":0.00043443946448095343},{"ts":1794999600,"iso":"2026-11-18T11:00:00+00:00","burn_rate":0.4269156058999733,"error_ratio":0.0004269156058999737},{"ts":1795001400,"iso":"2026-11-18T11:30:00+00:00","burn_rate":0.42198247366126024,"error_ratio":0.0004219824736612606},{"ts":1795003200,"iso":"2026-11-18T12:00:00+00:00","burn_rate":0.41694462975316837,"error_ratio":0.00041694462975316876},{"ts":1795005000,"iso":"2026-11-18T12:30:00+00:00","burn_rate":0.4167650695303054,"error_ratio":0.00041676506953030576},{"ts":1795006800,"iso":"2026-11-18T13:00:00+00:00","burn_rate":0.4191993292810728,"error_ratio":0.00041919932928107315},{"ts":1795008600,"iso":"2026-11-18T13:30:00+00:00","burn_rate":0.42336405074723715,"error_ratio":0.00042336405074723754},{"ts":1795010400,"iso":"2026-11-18T14:00:00+00:00","burn_rate":0.42476673226952827,"error_ratio":0.00042476673226952863},{"ts":1795012200,"iso":"2026-11-18T14:30:00+00:00","burn_rate":0.4293012406805852,"error_ratio":0.0004293012406805856},{"ts":1795014000,"iso":"2026-11-18T15:00:00+00:00","burn_rate":0.4403314227842152,"error_ratio":0.0004403314227842156},{"ts":1795015800,"iso":"2026-11-18T15:30:00+00:00","burn_rate":0.4497481410410166,"error_ratio":0.000449748141041017},{"ts":1795017600,"iso":"2026-11-18T16:00:00+00:00","burn_rate":0.46225317606453015,"error_ratio":0.00046225317606453056},{"ts":1795019400,"iso":"2026-11-18T16:30:00+00:00","burn_rate":0.4789883765487286,"error_ratio":0.00047898837654872906},{"ts":1795021200,"iso":"2026-11-18T17:00:00+00:00","burn_rate":0.49169043170419857,"error_ratio":0.000491690431704199},{"ts":1795023000,"iso":"2026-11-18T17:30:00+00:00","burn_rate":0.5076528669695657,"error_ratio":0.0005076528669695662},{"ts":1795024800,"iso":"2026-11-18T18:00:00+00:00","burn_rate":0.5307526957814003,"error_ratio":0.0005307526957814007},{"ts":1795026600,"iso":"2026-11-18T18:30:00+00:00","burn_rate":0.5526286703754186,"error_ratio":0.0005526286703754191},{"ts":1795028400,"iso":"2026-11-18T19:00:00+00:00","burn_rate":0.5778509722342602,"error_ratio":0.0005778509722342607},{"ts":1795030200,"iso":"2026-11-18T19:30:00+00:00","burn_rate":0.5987659332629693,"error_ratio":0.0005987659332629699},{"ts":1795032000,"iso":"2026-11-18T20:00:00+00:00","burn_rate":0.6190496520514019,"error_ratio":0.0006190496520514024},{"ts":1795033800,"iso":"2026-11-18T20:30:00+00:00","burn_rate":0.6392311592126431,"error_ratio":0.0006392311592126436},{"ts":1795035600,"iso":"2026-11-18T21:00:00+00:00","burn_rate":0.6101772967994469,"error_ratio":0.0006101772967994474},{"ts":1795037400,"iso":"2026-11-18T21:30:00+00:00","burn_rate":0.5712549377089026,"error_ratio":0.000571254937708903},{"ts":1795039200,"iso":"2026-11-18T22:00:00+00:00","burn_rate":0.45588086313443377,"error_ratio":0.0004558808631344342},{"ts":1795041000,"iso":"2026-11-18T22:30:00+00:00","burn_rate":0.4060514768485162,"error_ratio":0.0004060514768485166},{"ts":1795042800,"iso":"2026-11-18T23:00:00+00:00","burn_rate":0.4139515009080223,"error_ratio":0.00041395150090802266},{"ts":1795044600,"iso":"2026-11-18T23:30:00+00:00","burn_rate":0.3501117664485198,"error_ratio":0.0003501117664485201},{"ts":1795046400,"iso":"2026-11-19T00:00:00+00:00","burn_rate":0.28952738101803316,"error_ratio":0.0002895273810180334}],"incident":{"start":"2026-11-17T14:00:00+00:00","end":"2026-11-17T16:00:00+00:00"}}]</script>
+<script>
+"use strict";
+const esc = s => String(s).replace(/[&<>"']/g, c =>
+  ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const pct = (x, d=4) => (x * 100).toFixed(d) + "%";
+const num = x => Math.round(x).toLocaleString("en-US");
+
+function sloCard(el, title, slo, detail, explanation) {
+  const badge = slo.met ? '<span class="badge met">MET</span>'
+                        : '<span class="badge breached">BREACHED</span>';
+  el.innerHTML = `<h2>${esc(title)}</h2>
+    <div class="big">${pct(slo.attainment)} ${badge}</div>
+    <div class="kv">${detail}</div><p class="explain">${esc(explanation)}</p>`;
+}
+
+function renderSummary(s) {
+  document.getElementById("title").textContent =
+    `SRE Reliability Dashboard — ${s.service}`;
+  const pill = document.getElementById("status-pill");
+  pill.textContent = s.status.label;
+  pill.className = "pill " + s.status.level;
+  document.getElementById("window").textContent =
+    `data window ${s.data_start.slice(0,10)} → ${s.data_end.slice(0,10)} (${s.window_days} days)`;
+
+  const av = s.slos.availability, la = s.slos.latency;
+  sloCard(document.getElementById("card-availability"), "Availability SLO", av,
+    `target <b>${pct(av.target, 1)}</b> · ${num(av.error_budget.requests)} requests · ` +
+    `${num(av.error_budget.errors)} errors`, "Percentage of requests that succeeded, compared with the reliability target.");
+  sloCard(document.getElementById("card-latency"), "Latency SLO", la,
+    `target <b>${pct(la.target, 1)}</b> of requests within <b>${la.threshold_ms} ms</b>`, "Percentage of requests completed within the response-time objective.");
+
+  const cap = s.capacity;
+  document.getElementById("card-capacity").innerHTML =
+    `<h2>Capacity</h2><div class="big">${cap.avg_rps.toFixed(1)} rps</div>
+     <div class="kv">average load vs <b>${cap.ceiling_rps.toFixed(0)} rps</b> ceiling · ` +
+     `growth ${cap.growth_pct_per_day.toFixed(2)}%/day · days to ceiling: ` +
+     `<b>${cap.days_to_ceiling === null ? "n/a (flat traffic)" : cap.days_to_ceiling.toFixed(0)}</b></div><p class="explain">Average requests per second against a configured ceiling, not a measured load-test limit.</p>`;
+
+  const eb = av.error_budget;
+  const consumedPct = eb.budget_events ? (eb.consumed_events / eb.budget_events * 100) : 0;
+  const fill = Math.min(consumedPct, 100);
+  document.getElementById("budget").innerHTML =
+    `<div class="bar-track"><div class="bar-fill" style="width:${fill}%"></div>` +
+    `<div class="bar-rest" style="width:${100 - fill}%"></div></div>
+     <div class="kv">allowed <b>${num(eb.budget_events)}</b> error events · consumed ` +
+    `<b>${num(eb.consumed_events)}</b> (${consumedPct.toFixed(1)}% of budget) · remaining ` +
+    `<b>${num(eb.remaining_events)}</b> (<b>${eb.remaining_pct.toFixed(1)}%</b>)</div>`;
+
+  document.getElementById("alerts").innerHTML = s.alerts.map(a => `
+    <div class="alert ${a.fired ? "firing" : ""}">
+      <div class="head"><b>${esc(a.rule)}</b>
+        <span class="sev ${esc(a.severity)}">${esc(a.severity)}</span>
+        <span class="badge ${a.fired ? "breached" : "met"}">${a.fired ? "FIRING" : "ok"}</span>
+        <span class="kv">evaluated ${esc(a.evaluated_at)}</span></div>
+      <ul>${a.conditions.map(c =>
+        `<li>${c.fired ? "✓" : "·"} ${esc(c.reason)}</li>`).join("")}</ul>
+    </div>`).join("");
+
+  const inc = s.incident;
+  document.getElementById("story").innerHTML =
+    '<strong>What happened:</strong> ' + num(inc.errors) + ' of ' + num(inc.requests) +
+    ' simulated requests failed during the injected incident (' + pct(inc.error_ratio,2) + '). ' +
+    'It consumed ' + inc.budget_share_pct.toFixed(1) + '% of the seven-day error budget. ' +
+    'The availability target was breached; alert decisions and measured impact are illustrated below.';
+  document.getElementById("incident").innerHTML =
+    `<div><b>${esc(inc.description)}</b></div>
+     <div class="kv">window <b>${esc(inc.start)}</b> → <b>${esc(inc.end)}</b> · ` +
+     `requests <b>${num(inc.requests)}</b> · errors <b>${num(inc.errors)}</b> ` +
+     `(${(inc.error_ratio * 100).toFixed(2)}%) · consumed <b>${inc.budget_share_pct.toFixed(1)}%</b> ` +
+     `of the error budget · detected by <b>${inc.detected_by.map(esc).join(", ") || "—"}</b></div>`;
+
+  const h = s.health;
+  if (h) {
+    const rows = Object.values(h.endpoints).map(e => `
+      <tr><td>${esc(e.path)}</td>
+          <td class="${e.up ? "up" : "down"}">${e.up ? "UP" : "DOWN"}</td>
+          <td>${(e.success_rate * 100).toFixed(0)}% (${e.successes}/${e.checks})</td>
+          <td>${e.mean_latency_ms.toFixed(1)} ms</td>
+          <td>${e.p95_latency_ms.toFixed(1)} ms</td></tr>`).join("");
+    document.getElementById("health").innerHTML =
+      `<table><tr><th>endpoint</th><th>state</th><th>success</th><th>mean</th><th>p95</th></tr>${rows}</table>
+       <div class="kv">${esc(h.fixture)} · checked ${esc(h.checked_at)} · ${h.rounds} rounds</div>`;
+  }
+
+  document.getElementById("footer").textContent =
+    `Sources: ${s.sources.join(", ")} · summary generated ${s.generated_at} · ` +
+    (document.getElementById("demo-data") ? "Static snapshot of generated lab outputs (not live monitoring)." : "Local API: /api/summary, /api/series");
+}
+
+function renderChart(series, incident) {
+  const pts = series.points;
+  if (!pts.length) { document.getElementById("chart").textContent = "no series data"; return; }
+  const W = 920, H = 300, L = 58, R = 32, T = 16, B = 32;
+  const iw = W - L - R, ih = H - T - B;
+  const t0 = pts[0].ts, t1 = pts[pts.length - 1].ts;
+  const minV = 0.1, maxV = Math.max(80, Math.max(...pts.map(p => p.burn_rate)) * 1.15);
+  const lx = v => Math.log10(Math.max(v, minV));
+  const X = ts => L + (ts - t0) / (t1 - t0) * iw;
+  const Y = v => T + (lx(maxV) - lx(v)) / (lx(maxV) - lx(minV)) * ih;
+  let out = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="burn rate chart">`;
+
+  // incident shading
+  const ix0 = X(Date.parse(incident.start) / 1000), ix1 = X(Date.parse(incident.end) / 1000);
+  out += `<rect x="${ix0}" y="${T}" width="${Math.max(ix1 - ix0, 2)}" height="${ih}" fill="rgba(248,81,73,.10)"/>`;
+  out += `<text class="tick-label" x="${ix0 + 4}" y="${T + 12}">incident</text>`;
+
+  // gridlines + y labels
+  for (const v of [0.1, 1, 10, 60]) {
+    out += `<line class="grid-line" x1="${L}" y1="${Y(v)}" x2="${L + iw}" y2="${Y(v)}"/>`;
+    out += `<text class="tick-label" x="${L - 6}" y="${Y(v) + 4}" text-anchor="end">${v}×</text>`;
+  }
+  // threshold lines
+  for (const th of series.thresholds) {
+    const color = th.value >= 14.4 ? "#f85149" : "#d29922";
+    out += `<line x1="${L}" y1="${Y(th.value)}" x2="${L + iw}" y2="${Y(th.value)}" stroke="${color}" stroke-dasharray="6 4"/>`;
+    out += `<text class="thresh-label" fill="${color}" x="${L + iw - 4}" y="${Y(th.value) - 5}" text-anchor="end">${th.value}× — ${esc(th.label)}</text>`;
+  }
+  // x day ticks
+  const day = 86400, firstDay = Math.ceil(t0 / day) * day;
+  for (let t = firstDay; t <= t1; t += day) {
+    const d = new Date(t * 1000);
+    const label = d.toLocaleDateString("en-US", {month: "short", day: "numeric", timeZone: "UTC"});
+    out += `<line class="grid-line" x1="${X(t)}" y1="${T}" x2="${X(t)}" y2="${T + ih}"/>`;
+    out += `<text class="tick-label" x="${X(t)}" y="${H - 10}" text-anchor="middle">${label}</text>`;
+  }
+  // axes
+  out += `<line class="axis" x1="${L}" y1="${T}" x2="${L}" y2="${T + ih}"/>`;
+  out += `<line class="axis" x1="${L}" y1="${T + ih}" x2="${L + iw}" y2="${T + ih}"/>`;
+  // the line itself
+  const d = pts.map((p, i) => `${i ? "L" : "M"}${X(p.ts).toFixed(1)},${Y(p.burn_rate).toFixed(1)}`).join(" ");
+  out += `<path d="${d}" fill="none" stroke="#7ed9cf" stroke-width="1.6"/>`;
+  out += "</svg>";
+  document.getElementById("chart").innerHTML = out;
+
+  const peak = pts.reduce((a, b) => (b.burn_rate > a.burn_rate ? b : a), pts[0]);
+  document.getElementById("chart-note").innerHTML =
+    `trailing-1h burn rate sampled every ${series.step_seconds / 60} min · peak ` +
+    `<b>${peak.burn_rate.toFixed(2)}×</b> at ${esc(peak.iso)} · shaded band = incident window · ` +
+    `dashed lines = alert thresholds`;
+}
+
+function updateGate() {
+  const failed = Number(document.getElementById("failures").value);
+  const latency = Number(document.getElementById("latency").value);
+  document.getElementById("fail-value").textContent = failed;
+  document.getElementById("latency-value").textContent = latency;
+  const reasons = [];
+  if (failed > 1) reasons.push("Availability is below 99%; more than one failure exceeds the sample budget.");
+  if (latency > 250) reasons.push("Candidate p95 latency exceeds 250 ms.");
+  if (latency - 40 > 100) reasons.push("Candidate p95 regressed by more than 100 ms compared with the baseline.");
+  const hold = reasons.length > 0;
+  document.getElementById("gate-result").innerHTML =
+    `<h3 class="${hold ? "hold" : "promote"}">${hold ? "HOLD" : "PROMOTE"}</h3>
+     <p><b>${100-failed}% availability</b> · ${latency} ms p95 · ${1-failed} remaining allowed failures</p>
+     <ul>${(hold ? reasons : ["All sample availability and latency checks passed."]).map(x=>"<li>"+esc(x)+"</li>").join("")}</ul>`;
+}
+for (const id of ["failures","latency"]) document.getElementById(id).addEventListener("input",updateGate);
+function preset(failed,latency) {
+  document.getElementById("failures").value = failed;
+  document.getElementById("latency").value = latency;
+  updateGate();
+}
+document.getElementById("healthy").addEventListener("click",()=>preset(0,40));
+document.getElementById("faulty").addEventListener("click",()=>preset(20,260));
+updateGate();
+
+const snapshot = document.getElementById("demo-data");
+if (snapshot) document.getElementById("mode-label").textContent = "Independent portfolio · static simulated-data demo";
+const data = snapshot
+  ? Promise.resolve(JSON.parse(snapshot.textContent))
+  : Promise.all([
+      fetch("/api/summary").then(r => { if (!r.ok) throw new Error("/api/summary " + r.status); return r.json(); }),
+      fetch("/api/series").then(r => { if (!r.ok) throw new Error("/api/series " + r.status); return r.json(); })
+    ]);
+data.then(([summary, series]) => {
+  renderSummary(summary);
+  renderChart(series, summary.incident);
+}).catch(err => {
+  const e = document.getElementById("error");
+  e.style.display = "block";
+  e.textContent = "Could not load dashboard data: " + err.message +
+    " — run the pipeline, then: python -m dashboard.build_data";
+});
+</script>
+</body>
+</html>
