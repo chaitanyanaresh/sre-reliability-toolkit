@@ -1,0 +1,11 @@
+global:
+  scrape_interval: 5s
+scrape_configs:
+  - job_name: checkout
+    static_configs:
+      - targets: ["baseline:8080"]
+        labels:
+          track: baseline
+      - targets: ["candidate:8080"]
+        labels:
+          track: candidate

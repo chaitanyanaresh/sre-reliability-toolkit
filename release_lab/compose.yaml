@@ -1,0 +1,26 @@
+services:
+  baseline:
+    build:
+      context: ..
+      dockerfile: release_lab/Dockerfile
+    ports:
+      - "127.0.0.1:8081:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  candidate:
+    build:
+      context: ..
+      dockerfile: release_lab/Dockerfile
+    command: ["--fail-every", "5"]
+    ports:
+      - "127.0.0.1:8082:8080"
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./prometheus.yaml:/etc/prometheus/prometheus.yml:ro
