@@ -103,6 +103,29 @@
   .scope {display:grid;grid-template-columns:1fr 1fr;gap:16px}
   .scope p {margin:7px 0;color:var(--muted)}
   #health {overflow-x:auto}
+  .plain-intro {margin:8px 0 26px}
+  .plain-grid {display:grid;grid-template-columns:1.1fr .9fr;gap:16px;align-items:stretch}
+  .plain-card {border:1px solid var(--border);background:var(--panel);border-radius:10px;padding:22px}
+  .plain-card h3 {font-size:19px;line-height:1.3;margin:0 0 12px}
+  .plain-card p {margin:8px 0;color:var(--muted);font-size:15px}
+  .plain-card strong {color:var(--text)}
+  .rate-compare {display:grid;gap:13px;margin:15px 0}
+  .rate-line {display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .rate-line b {font-size:22px;letter-spacing:-.025em}
+  .rate-bar {height:13px;background:#77c5a7;border:1px solid #77c5a7;border-radius:5px;overflow:hidden;display:flex}
+  .rate-bar span {background:#ff8d88;height:100%;min-width:0}
+  .rate-legend {font-size:13px;color:var(--muted);margin-top:8px}
+  .rate-legend span {display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:5px}
+  .steps-plain {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
+  .steps-plain article {background:#1d292e;border:1px solid var(--border);border-radius:8px;padding:16px}
+  .steps-plain h3 {font-size:16px;margin:0 0 6px}
+  .steps-plain p {color:var(--muted);font-size:14px;margin:0}
+  .plain-note {color:var(--muted);font-size:13px;margin:14px 0 0}
+  .glossary {margin:18px 0;background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:14px 17px}
+  .glossary summary {cursor:pointer;font-weight:700;color:#e2f6ed}
+  .glossary dl {display:grid;grid-template-columns:1fr 1fr;gap:13px 24px;margin:15px 0 4px}
+  .glossary dt {font-weight:700}.glossary dd {margin:4px 0 0;color:var(--muted);font-size:14px}
+  @media(max-width:760px){.plain-grid,.steps-plain,.glossary dl{grid-template-columns:1fr}.plain-card{padding:16px}}
   @media(max-width:760px){.wrap{padding:18px 14px 32px}.flow{grid-template-columns:1fr 1fr}.grid,.gate-layout,.scope{grid-template-columns:1fr}.hero{padding-top:24px}.card{padding:15px}.nav{gap:6px}}
   @media(prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
 </style>
@@ -116,17 +139,40 @@
   <main>
   <div class="hero">
     <div class="demo-label" id="mode-label">Independent portfolio · simulated data</div>
-    <h2>How do you know a checkout service is reliable?</h2>
-    <p>A checkout outage can interrupt customer purchases. This lab demonstrates how a site reliability engineer detects a simulated failure, measures its impact, and evaluates whether a software release should proceed.</p>
-    <div class="nav"><a href="#monitor">Explore the incident</a><a href="#release">Try the release gate</a><a href="#architecture">How it works</a></div>
+    <h2>Keeping online checkout working, even when things go wrong.</h2>
+    <p>Imagine adding something to your shopping cart, clicking Place Order, and seeing an error. This project shows how a technology team can discover problems like that, understand how serious they are, and decide whether a software update is ready for customers.</p>
+    <div class="nav"><a href="#start-here">Understand the example</a><a href="#release">Try a software update</a><a href="#monitor">Technical dashboard</a></div>
   </div>
+  <section id="start-here" class="plain-intro" aria-labelledby="plain-heading">
+    <h2 class="section-heading" id="plain-heading">The story in everyday language</h2>
+    <div class="plain-grid">
+      <article class="plain-card">
+        <h3>A two-hour checkout problem</h3>
+        <p id="plain-incident">The lab generates mock checkout activity and deliberately introduces a period of errors. The results show what a reliability team could learn from monitoring.</p>
+        <div class="rate-compare" id="plain-rates" aria-live="polite"></div>
+        <p class="rate-legend"><span style="background:#77c5a7"></span>Successful requests &nbsp; <span style="background:#ff8d88"></span>Failed requests</p>
+        <p class="plain-note">A request is one operation sent to the application, not necessarily one person or one completed order. The bars compare the weekly target with the incident's error rate at an illustrative scale of 1,000 requests.</p>
+      </article>
+      <article class="plain-card">
+        <h3>Why does this matter to a business?</h3>
+        <p>When checkout requests fail, a real store could face frustrated shoppers, purchase delays, repeated attempts, or abandoned baskets. Fixing problems promptly helps protect customer trust.</p>
+        <p id="plain-budget"></p>
+        <p><strong>Important:</strong> No real store, lost revenue, orders, or customer information are measured. Everything shown here comes from an independent simulation.</p>
+      </article>
+    </div>
+    <div class="steps-plain">
+      <article><h3>Detect the problem</h3><p>The program compares service performance against a target and flags unusually frequent failures. It is designed to show when an engineer should investigate.</p></article>
+      <article><h3>Understand the impact</h3><p>The program counts failed requests, shows when problems occurred, and creates a draft incident report. Engineers would still investigate the underlying cause.</p></article>
+      <article><h3>Make a safer decision</h3><p>Before releasing an update, check whether the new version works reliably and quickly enough. If not, hold it and investigate; the lab recommends a decision, not a live deployment.</p></article>
+    </div>
+  </section>
   <section id="architecture">
-    <h2 class="section-heading">How the lab works</h2>
+    <h2 class="section-heading">What I built</h2><p class="caption">Site Reliability Engineering (SRE) combines software and operations work to help digital services stay dependable. Here is how the demonstration is structured.</p>
     <div class="flow" aria-label="Data processing flow">
-      <div><strong>1. Generate telemetry</strong><small>Python creates seven days of synthetic checkout requests and a controlled incident.</small></div>
-      <div><strong>2. Measure reliability</strong><small>Calculate availability, latency, error budgets and burn rates.</small></div>
-      <div><strong>3. Detect and review</strong><small>Evaluate multi-window alerts and generate a post-incident review draft.</small></div>
-      <div><strong>4. Visualize and decide</strong><small>Display measured results; separately test release decisions with a Python gate.</small></div>
+      <div><strong>1. Create sample activity</strong><small>Python generates seven days of pretend checkout requests, including a planned failure.</small></div>
+      <div><strong>2. Measure performance</strong><small>Count successes and errors, measure speed, and compare them against reliability goals.</small></div>
+      <div><strong>3. Detect and explain</strong><small>Identify unusually frequent errors and prepare a report describing the incident.</small></div>
+      <div><strong>4. Help decide</strong><small>Show results on this dashboard and separately evaluate whether a new version meets release checks.</small></div>
     </div>
   </section>
   <section id="monitor">
@@ -137,6 +183,17 @@
     </div>
     <div class="story" id="story" aria-live="polite"><strong>Scenario:</strong> a controlled checkout failure is intentionally injected into the dataset. A breached SLO means the monitoring system found a simulated reliability issue.</div>
   </section>
+  <details class="glossary">
+    <summary>New to these terms? Open the plain-English guide</summary>
+    <dl>
+      <div><dt>Availability</dt><dd>How often requests succeed. 99.9% means a goal of 999 successes out of every 1,000 requests over the measurement period.</dd></div>
+      <div><dt>Service-level objective (SLO)</dt><dd>A measurable reliability target, such as how often a checkout operation should work.</dd></div>
+      <div><dt>Latency and p95</dt><dd>How long the service takes to reply. A p95 of 300 milliseconds means approximately 95% of measured requests finished in 0.3 seconds or less.</dd></div>
+      <div><dt>Error budget</dt><dd>The failures that can occur before a reliability target is missed. Think of it as a limit on mistakes, not money.</dd></div>
+      <div><dt>Burn rate</dt><dd>How quickly those allowed failures are being used. A high number means errors are happening too frequently.</dd></div>
+      <div><dt>Health check and alert</dt><dd>A test request checks whether a service responds. An alert is a signal that an engineer should investigate or follow up.</dd></div>
+    </dl>
+  </details>
   <div id="error" role="alert"></div>
 
   <div class="grid">
@@ -172,15 +229,16 @@
   </section>
 
   <section id="release" class="card">
-    <h2 class="section-heading">Try a software release decision</h2>
-    <p class="caption">Interactive teaching example of the separate Python release gate. Assume a healthy baseline (100 successful requests, p95 40 ms) and a candidate with 100 requests. Change the candidate's failures and latency to see the policy recommendation.</p>
+    <h2 class="section-heading">Would you let this update reach shoppers?</h2>
+    <p class="caption">Imagine a developer has improved the checkout page, but before publishing the update we test 100 sample requests. Choose a working or faulty version below, then adjust the number of failures or response speed. The recommendation changes based on the release rules.</p>
+    <p class="explain">The previous version succeeded on all 100 sample requests and completed 95% of them within 40 ms. The new version must have at most one failed request, a p95 of at most 250 ms, and a p95 no more than 100 ms slower than the previous version.</p>
     <div class="gate-layout">
       <div>
-        <button class="preset" id="healthy" type="button">Healthy candidate</button>
-        <button class="preset" id="faulty" type="button">Faulty candidate</button>
-        <label for="failures">Candidate failed requests: <output id="fail-value" for="failures">20</output> / 100</label>
+        <button class="preset" id="healthy" type="button">Working update (healthy)</button>
+        <button class="preset" id="faulty" type="button">Problem update (faulty)</button>
+        <label for="failures">Failed test requests: <output id="fail-value" for="failures">20</output> / 100</label>
         <input id="failures" type="range" min="0" max="30" value="20" step="1">
-        <label for="latency">Candidate p95 latency: <output id="latency-value" for="latency">260</output> ms</label>
+        <label for="latency">Response time (p95): <output id="latency-value" for="latency">260</output> ms</label>
         <input id="latency" type="range" min="20" max="400" value="260" step="10">
       </div>
       <div class="gate-result" id="gate-result" aria-live="polite"></div>
@@ -258,6 +316,22 @@ function renderSummary(s) {
     </div>`).join("");
 
   const inc = s.incident;
+  const targetPerThousand = Math.round((1-av.target)*1000);
+  const incidentPerThousand = Math.round(inc.error_ratio*1000);
+  const durationHours = (Date.parse(inc.end)-Date.parse(inc.start))/3600000;
+  document.getElementById("plain-incident").innerHTML =
+    `For about <strong>${durationHours.toFixed(1)} hours</strong>, the simulated checkout service returned unusually frequent errors: <strong>${num(inc.errors)} of ${num(inc.requests)} requests failed</strong>. Think of a shopper getting an error when checking out.`;
+  function compareRate(label, count, rate) {
+    return `<div><div class="rate-line"><span>${esc(label)}</span><b>${count} failed / 1,000</b></div>
+      <div class="rate-bar" role="img" aria-label="${count} failed and ${1000-count} successful out of 1000">
+      <span style="width:${Math.min(100,Math.max(0,rate*100))}%"></span></div></div>`;
+  }
+  document.getElementById("plain-rates").innerHTML =
+    compareRate("Reliability target (weekly goal)",targetPerThousand,1-av.target) +
+    compareRate("During the simulated problem (rounded)",incidentPerThousand,inc.error_ratio);
+  document.getElementById("plain-budget").innerHTML = av.met
+    ? `The full week stayed within its reliability target of <strong>${pct(av.target,1)}</strong>.`
+    : `Over the full seven-day period, the service had <strong>${num(eb.consumed_events)} failures</strong> versus roughly <strong>${num(eb.budget_events)} allowed</strong>. That is about <strong>${num(-eb.remaining_events)} more failures</strong> than the weekly reliability target permits. This is why the dashboard shows a breach (missed goal).`;
   document.getElementById("story").innerHTML =
     '<strong>What happened:</strong> ' + num(inc.errors) + ' of ' + num(inc.requests) +
     ' simulated requests failed during the injected incident (' + pct(inc.error_ratio,2) + '). ' +
@@ -346,12 +420,13 @@ function updateGate() {
   document.getElementById("fail-value").textContent = failed;
   document.getElementById("latency-value").textContent = latency;
   const reasons = [];
-  if (failed > 1) reasons.push("Availability is below 99%; more than one failure exceeds the sample budget.");
-  if (latency > 250) reasons.push("Candidate p95 latency exceeds 250 ms.");
-  if (latency - 40 > 100) reasons.push("Candidate p95 regressed by more than 100 ms compared with the baseline.");
+  if (failed > 1) reasons.push("Too many failed requests: the test allows only one failure in 100.");
+  if (latency > 250) reasons.push("Too slow: the new version's 95th percentile response time exceeds 250 ms.");
+  if (latency - 40 > 100) reasons.push("Too much slowdown: the new version is more than 100 ms slower at p95 than the previous version.");
   const hold = reasons.length > 0;
   document.getElementById("gate-result").innerHTML =
-    `<h3 class="${hold ? "hold" : "promote"}">${hold ? "HOLD" : "PROMOTE"}</h3>
+    `<h3 class="${hold ? "hold" : "promote"}">${hold ? "HOLD — DO NOT RELEASE" : "PROMOTE — CHECKS PASSED"}</h3>
+     <p>${hold ? "Keep the update away from customers for now. Investigate the failed checks and test it again." : "The sample checks passed. The team can consider proceeding with a controlled release; this is not a guarantee of future reliability."}</p>
      <p><b>${100-failed}% availability</b> · ${latency} ms p95 · ${1-failed} remaining allowed failures</p>
      <ul>${(hold ? reasons : ["All sample availability and latency checks passed."]).map(x=>"<li>"+esc(x)+"</li>").join("")}</ul>`;
 }

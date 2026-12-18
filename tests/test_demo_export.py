@@ -20,3 +20,7 @@ def test_static_export_contains_generated_data(tmp_path):
     assert "Independent portfolio" in output
     assert 'id="gate-result"' in output
     assert "not live monitoring" in output
+    assert 'id="start-here"' in output
+    assert 'id="plain-rates"' in output
+    assert "not necessarily one person or one completed order" in output
+    assert "Would you let this update reach shoppers?" in output
