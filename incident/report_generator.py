@@ -102,7 +102,7 @@ def main() -> None:
     doc = build_review(meta, rows, decisions=decisions)
     out = Path(args.out)
     out.parent.mkdir(parents=True, exist_ok=True)
-    out.write_text(doc)
+    out.write_text(doc, encoding="utf-8")
     print(f"wrote post-incident review draft to {out}")
 
 

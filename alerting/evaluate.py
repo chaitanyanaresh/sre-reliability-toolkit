@@ -73,7 +73,7 @@ def format_decisions(decisions: list[dict]) -> str:
         state = "FIRING" if d["fired"] else "ok"
         lines.append(f"[{state:>6}] {d['rule']} ({d['severity']}) @ {d['evaluated_at']}")
         for c in d["conditions"]:
-            mark = "✓" if c["fired"] else "·"
+            mark = "[PASS]" if c["fired"] else "[NO]"
             lines.append(f"         {mark} {c['reason']}")
     return "\n".join(lines)
 
