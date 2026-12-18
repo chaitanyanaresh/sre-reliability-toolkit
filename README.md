@@ -11,6 +11,16 @@ employment at CME Group or anywhere else; every capability below is
 demonstrated by code in this repository and by the verified run outputs in
 [PROJECT_FACTS.md](PROJECT_FACTS.md).
 
+## Cloud-native release reliability lab
+
+The [release lab](release_lab/README.md) extends the original toolkit with a live
+checkout simulator, a Python release gate based on observed availability and
+p95 latency, sample error budgets, and deterministic injected failures.
+It includes Docker, Compose, Prometheus and Kubernetes deployment templates,
+plus eight automated release-gate tests (including loopback HTTP integration).
+No cloud account is needed for the Python demo. The deployment templates
+are not a claim of live AWS, Azure or GCP production deployment.
+
 ## What's inside
 
 | Component | What it does | JD duty it demonstrates |
